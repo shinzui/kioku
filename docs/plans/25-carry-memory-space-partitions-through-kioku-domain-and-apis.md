@@ -6,6 +6,13 @@ kind: exec-plan
 created_at: 2026-08-06T14:43:35Z
 intention: "intention_01kzbrefp9e6ttm2canx4svkfv"
 master_plan: "docs/masterplans/5-portfolio-compatible-memory-isolation-and-authorization.md"
+provenance:
+  revisions:
+    - model: "gpt-6.2-sol"
+      harness: "codex-cli"
+      at: 2026-11-22T00:53:28Z
+      mode: "update"
+      note: "Record completion of the read-model and workspace partition handoffs"
 ---
 
 # Carry memory-space partitions through Kioku domain and APIs
@@ -53,13 +60,15 @@ This section must always reflect the actual current state of the work.
   `docs/user/library-api.md`, `docs/user/upgrading-to-memory-spaces.md`,
   `docs/user/configuration.md`, `docs/user/integrations.md`, `docs/user/README.md`, and an
   `Unreleased` section in each affected package's `CHANGELOG.md`.)
-- [ ] **Deliberately not done here, handed to plan 26:** partition the read models. Queries keep
-  their current signatures and take no context, because the tables have no memory-space column
-  yet. Two consequences are documented rather than fixed: reads still span spaces, and the
-  write-path idempotency precheck can tell a caller that an id in another space exists and
-  whether it is active.
-- [ ] **Deliberately not done here, handed to plan 27:** partition scene, persona, and workspace
-  identities, which are still derived from the scope alone.
+- [x] Read-model partitioning handoff delivered on 2026-08-06 by
+  [plan 26](26-migrate-kioku-read-models-to-partitioned-memory-spaces.md). Migration `0011` and the
+  updated queries scope reads and write prechecks to the memory space. Real PostgreSQL tests
+  verify cross-space isolation, including the formerly distinguishable cross-space precheck.
+- [x] Scene, persona, and workspace partitioning handoff delivered on 2026-08-06 by
+  [plans 26](26-migrate-kioku-read-models-to-partitioned-memory-spaces.md) and
+  [27](27-isolate-workers-timers-and-workspace-artifacts-by-memory-space.md). Scene and persona
+  rows have space-qualified keys, and a worker test verifies separate mirrors for two spaces
+  sharing the same scope.
 
 
 ## Surprises & Discoveries
@@ -193,7 +202,7 @@ Compare the result against the original purpose. Before marking the plan complet
 distill durable project context from the Decision Log, Surprises & Discoveries, and
 this section into docs/adr/. Keep task-local execution details here.
 
-Completed 2026-08-06, with two items deliberately handed on.
+Completed 2026-08-06. Both follow-up plans delivered their handoffs the same day.
 
 **What exists now.** Every memory and session command names the memory space it acts in and the
 principal that acted; every event records both, and creation events also record an optional owner.
@@ -211,13 +220,15 @@ and the second is proved on the real fixtures rather than on new ones: every pay
 `Kioku.CodecCompatSpec` was captured before memory spaces existed, so asserting that they land in
 `kioku_legacy` with their attribution intact is a test of the actual historical bytes.
 
-**What is not done here, and why.** Reads are unchanged. The plan's Milestone 3 asked for
-context-first variants of the read and recall functions, and that turned out to be the wrong thing
-to build first: the read models have no memory-space column until plan 26, so those variants would
-have accepted a context and then queried across every space. The gap is documented in the upgrade
-guide with its two consequences — reads span spaces, and the write-path idempotency precheck is a
-small existence oracle for ids in other spaces — rather than papered over. Scene, persona, and
-workspace identities are still scope-derived; that is plan 27's.
+**Handoff outcomes.** Read scoping depended on a memory-space column. Plan 26 added that column,
+partitioned queries and composite scene/persona keys, and scoped the write-path precheck so a
+foreign-space memory ID returns the same result as an unknown ID. Plan 27 then isolated workspace
+mirrors under `.kioku/spaces/<space-dir>/` with a migration command for legacy mirrors.
+[ADR-4](../adr/the-aggregate-enforces-the-partition.md) and
+[ADR-5](../adr/historical-attribution-is-marked-never-invented.md) record the write-side guard and
+historical attribution rules. [ADR-6](../adr/the-partition-is-a-column-not-a-schema.md) and
+[ADR-7](../adr/the-partition-reaches-the-filesystem-as-a-digest.md) record how the handoffs enforce
+the same boundary in queries and on disk.
 
 **Lessons.** Two are worth carrying. First, the fixture that failed was more informative than the
 ones that passed: a stream with a partition on one event and none on the next is exactly what a

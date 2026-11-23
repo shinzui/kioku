@@ -6,6 +6,13 @@ kind: exec-plan
 created_at: 2026-08-06T14:43:35Z
 intention: "intention_01kzbref3keh3rsvwtgznjtsq7"
 master_plan: "docs/masterplans/5-portfolio-compatible-memory-isolation-and-authorization.md"
+provenance:
+  revisions:
+    - model: "gpt-6.2-sol"
+      harness: "codex-cli"
+      at: 2026-11-22T00:54:40Z
+      mode: "update"
+      note: "Verify the authorization mapping prerequisite against upstream Kikan-En"
 ---
 
 # Define portfolio identity and authorization contracts for Kioku
@@ -53,11 +60,15 @@ This section must always reflect the actual current state of the work.
   `mori path mori://shinzui/kikan-en/okf/improvement-requests/concepts/IR-1` and the object list
   in that project's `src/Kikan/En/Schema.hs`.
 
-  Closing it needs no change to `kioku-api` or `kioku-core`, and specifically **must not** add a
-  Kikan-named binding to either: a binding naming that schema belongs in a separate adapter
-  package that depends on Kioku, per [ADR-1](../adr/kioku-owns-memory-not-identity.md). What lands
-  in this repository is the agreed names recorded in `docs/user/integrations.md` and a fixture in
-  `kioku-core/test/Kioku/PortfolioAccessSpec.hs` that builds a binding from them.
+  Rechecked on 2026-11-21 at upstream `master` commit `84391b3abfbd`. IR-1 remains `proposed`
+  and `Kikan.En.Schema` still declares neither `space` nor its permissions. The November Rei
+  consumer note requests an initial membership and `can_view` subset. Kioku's conformance
+  fixture still needs the owning schema's mapping for all five planned memory actions.
+
+  Once the schema owner publishes the mapping, record the agreed names in `docs/user/integrations.md`
+  and add a fixture in `kioku-core/test/Kioku/PortfolioAccessSpec.hs` that builds a binding from
+  those names. A production binding for that schema belongs in a separate adapter package that
+  depends on Kioku, per [ADR-1](../adr/kioku-owns-memory-not-identity.md).
 
 
 ## Surprises & Discoveries

@@ -5,6 +5,13 @@ title: "kioku (記憶): Reusable Agent Memory & Session Library"
 kind: master-plan
 created_at: 2026-06-24T16:31:00Z
 intention: "intention_01kvx5py1yeanvyn7xh58epfnt"
+provenance:
+  revisions:
+    - model: "gpt-6.2-sol"
+      harness: "codex-cli"
+      at: 2026-11-22T00:59:32Z
+      mode: "update"
+      note: "Close the distillation child against its verified acceptance"
 ---
 
 # kioku (記憶): Reusable Agent Memory & Session Library
@@ -90,7 +97,7 @@ five milestones / ten files.
 |---|-------|------|-----------|-----------|--------|
 | 1 | kioku Scaffold and Core Extraction | docs/plans/1-kioku-scaffold-and-core-extraction.md | None | None | Complete |
 | 2 | kioku Hybrid Retrieval (pgvector + FTS + RRF) | docs/plans/2-kioku-hybrid-retrieval-pgvector-fts-rrf.md | EP-1 | None | Complete |
-| 3 | kioku Distillation Pyramid (L0 to L3) | docs/plans/3-kioku-distillation-pyramid-l0-to-l3.md | EP-1 | EP-2 | In Progress |
+| 3 | kioku Distillation Pyramid (L0 to L3) | docs/plans/3-kioku-distillation-pyramid-l0-to-l3.md | EP-1 | EP-2 | Complete |
 | 4 | Rei Migration to kioku | docs/plans/4-rei-migration-to-kioku.md | EP-1 | EP-2, EP-3 | Complete |
 | 5 | mori agent exec with kioku Memory | docs/plans/5-mori-agent-exec-with-kioku-memory.md | EP-1 | EP-2 | Complete |
 | 6 | shikigami Memory Integration with kioku | docs/plans/6-shikigami-memory-integration-with-kioku.md | EP-1 | EP-2, EP-3 | Complete |
@@ -229,19 +236,12 @@ Track milestone-level progress across all child plans.
       returns FTS-ranked results; pgvector/vector-path acceptance returned a keyword-disjoint memory
       via `vec=1` while keyword recall returned no matches; pure RRF/signal/budget and fail-open
       execution planning unit coverage passes
-- [ ] EP-3: shikumi/baikai Claude runtime wiring compiles; distillation tables and
-      `MemoryMerged`/`Kioku.Memory.merge` exist; L1 atom extraction + LLM consolidation shikumi
-      programs compile; L1 orchestration composes extraction, consolidation, memory writes, and audit
-      rows; manual `kioku distill session` CLI exists; timer arming and one-pass dispatch exist;
-      continuous timer host exists; local sample acceptance is blocked on `ANTHROPIC_API_KEY`
-- [ ] EP-3: L2 scene program plus regeneration/timer-arming core exist, L2 timers are routed by
-      the worker, and scenes CLI/filesystem mirror exist; live L2 acceptance and L3 persona
-      acceptance remain; L3 persona program, reactor, timer route, CLI, and filesystem mirror exist;
-      deterministic replay coverage now proves L1 merge, L2 scene, and L3 persona rows without network
-      access. Local no-network gates were reverified on 2026-06-25: `nix develop -c cabal test
-      kioku-core` passed all 8 tests, including the replay-backed distillation pyramid test, and a
-      serial `nix develop -c cabal build all` passed. Live L1/L2/L3 acceptance is still blocked by the
-      missing `ANTHROPIC_API_KEY` credential.
+- [x] EP-3: Live L1 extraction and consolidation passed on 2026-11-21. The CLI processed two
+      synthetic turns, and PostgreSQL verified one active memory, a merge audit row, and the
+      loser's `MemoryMerged` event.
+- [x] EP-3: Live L2 and L3 acceptance passed on 2026-11-21. The timer worker generated scenes and
+      personas for two scopes, and all four workspace mirrors matched the CLI output. The build
+      and all 277 core tests passed, including deterministic replay.
 - [x] EP-4: Rei AgentMemory/AgentSession re-homed onto kioku with `IntentionId`/`HabitId` scope mapping
       is complete: Rei consumes local kioku packages, composes kioku's own migrations into the
       migration runner, and verifies a from-empty disposable Rei DB reaches Kioku's own migrations
@@ -627,6 +627,11 @@ Track milestone-level progress across all child plans.
 
 
 ## Outcomes & Retrospective
+
+- 2026-11-21: [EP-3](../plans/3-kioku-distillation-pyramid-l0-to-l3.md) closed the remaining
+  distillation acceptance checks on Kioku 0.14.0.0. The live run used a synthetic transcript,
+  disposable PostgreSQL, and the explicit Claude batch transport. [ADR-12](../adr/host-owned-ai-execution.md)
+  records how hosts select and authorize AI execution. All six child plans are complete.
 
 - 2026-06-24: EP-5 M0 completed in mori. mori now builds against local kioku packages, resolves the
   current `kioku-core` transitive package set under mori's pin-set, and applies kioku read-model

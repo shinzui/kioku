@@ -6,6 +6,13 @@ kind: exec-plan
 created_at: 2026-06-24T16:31:00Z
 intention: "intention_01kvx5py1yeanvyn7xh58epfnt"
 master_plan: "docs/masterplans/1-kioku-reusable-agent-memory-session-library.md"
+provenance:
+  revisions:
+    - model: "gpt-6.2-sol"
+      harness: "codex-cli"
+      at: 2026-11-22T00:53:28Z
+      mode: "update"
+      note: "Record the original scaffold acceptance and subsequent decoder retirement"
 ---
 
 # kioku Scaffold and Core Extraction
@@ -208,10 +215,17 @@ Record every decision made while working on the plan.
 
 ## Outcomes & Retrospective
 
-Summarize outcomes, gaps, and lessons learned at major milestones or at completion.
-Compare the result against the original purpose.
+Completed on 2026-06-24. Kioku could write and recall event-sourced memories by scope and
+record a session with its turns independently of Rei. The build passed, the fresh database applied
+21 migrations, and the CLI demos returned the inserted memory and the completed session with one
+turn. PostgreSQL reported a populated full-text index column for the recalled memory. Two golden
+tests verified that the initial Kioku codecs accepted the sample Rei memory and session events.
 
-(To be filled during and after implementation.)
+The Unix-socket-only PostgreSQL setup allowed the migration check to run alongside an existing
+server on port 5432. The legacy decoder was a compatibility bridge. [Plan 39](39-retire-rei-legacy-event-decoders-after-consumer-cutover.md)
+retired it after the consumer review, and [ADR-11](../adr/consumers-own-one-time-foreign-event-migration-codecs.md)
+records ownership of one-time migration codecs. [ADR-10](../adr/projections-live-in-the-kioku-schema.md)
+records the current database boundary of shared event history and Kioku-owned projections.
 
 
 ## Context and Orientation

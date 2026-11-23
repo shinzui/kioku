@@ -6,6 +6,13 @@ kind: exec-plan
 created_at: 2026-06-24T16:31:00Z
 intention: "intention_01kvx5py1yeanvyn7xh58epfnt"
 master_plan: "docs/masterplans/1-kioku-reusable-agent-memory-session-library.md"
+provenance:
+  revisions:
+    - model: "gpt-6.2-sol"
+      harness: "codex-cli"
+      at: 2026-11-22T00:59:32Z
+      mode: "update"
+      note: "Record live L1 through L3 acceptance and the passing core suite"
 ---
 
 # kioku Distillation Pyramid (L0 to L3)
@@ -115,11 +122,10 @@ Milestone M1 — L1 extraction + LLM consolidation, recorded as events:
       `kioku distill session SESSION_ID [--candidates scan|recall] [--limit N]` builds a
       `DistillRuntime`, selects the scoped-scan or recall candidate finder, runs `distillSessionL1`,
       and prints the `L1Summary`. M1 acceptance still needs the sample transcript.
-- [ ] M1 sample transcript acceptance: local migrated DB and `kioku demo-session` work, but the
-      live L1 extraction proof is blocked in this environment until `ANTHROPIC_API_KEY` is set.
-      Attempted 2026-06-24 with `kioku_session_01kvxf8y37eeptytbt18jc8b35`; after surfacing
-      extraction errors, `kioku distill session ... --candidates scan --limit 5` reports
-      `L1ExtractionFailed "ProviderFailure \"env var ANTHROPIC_API_KEY is not set\""`.
+- [x] M1 sample transcript acceptance passed on 2026-11-21 with Kioku 0.14.0.0 and the Claude
+      batch transport. `kioku distill session` processed two synthetic near-duplicate turns and
+      reported `extracted=2 stored=1 merged=1 skipped=0`. PostgreSQL showed one active memory,
+      one merged memory, one `merge` audit row, and a `MemoryMerged` event on the merged stream.
 
 Milestone M2 — L2 scene generation:
 
@@ -130,18 +136,13 @@ Milestone M2 — L2 scene generation:
       `Kioku.Distill.L2.regenerateScene` loads active atoms for a scope, skips unchanged inputs via
       `source_hash`, runs `sceneProgram`, and upserts the `kioku_scenes` default scene; memory
       `MemoryRecorded` writes now arm `kioku-l2-scene` timers.
-- [ ] Add the L2 async reactor `Kioku.Distill.L2.sceneReactor`: a downward-only timer (or
-      `AsyncWorkerSpec`) that, when atoms in a scope change, groups them and regenerates the scene,
-      upserting `kioku_scenes`; plus a side-effect leg mirroring the scene to
-      `<workspace>/.kioku/scenes/<scope>.md`. Partial 2026-06-24: `kioku worker` now routes both L1
-      extract timers and L2 scene timers through the shared distillation timer worker; `regenerateScene`
-      writes a best-effort `.kioku/scenes/<scope-slug>.md` mirror after successful scene upsert/no-op;
-      `kioku scenes --scope ...` prints scene rows. Remaining: live scene-generation acceptance.
-- [ ] M2 acceptance: after the M1 pass, `kioku scenes --scope …` prints a scene block and the markdown
-      file exists. Local CLI verification completed 2026-06-24 with
-      `kioku scenes --scope rei:intention:intention_demo`, which currently prints `(no scenes)`;
-      generating the scene row/file is blocked by the same missing `ANTHROPIC_API_KEY` live LLM
-      credential as M1 acceptance.
+- [x] The shared timer worker routes L2 scene regeneration through `fireL2SceneTimer`.
+      `regenerateScene` upserts the scene and mirrors it to
+      `<workspace>/.kioku/spaces/<space-dir>/scenes/<scope-slug>.md`. The 2026-11-21 focused
+      suite passed all 28 cases, including scene refresh and mirror isolation in two spaces.
+- [x] M2 live acceptance passed on 2026-11-21. `kioku worker --timers-once` generated scene
+      rows and mirrors for both synthetic scopes. `kioku scenes --scope …` printed both
+      titled Markdown scenes.
 
 Milestone M3 — L3 persona generation:
 
@@ -155,11 +156,10 @@ Milestone M3 — L3 persona generation:
       upserts `kioku_personas`, mirrors `.kioku/persona/<scope-slug>.md`, and exposes
       `kioku-l3-persona` timer firing; L2 scene upserts now arm an L3 persona timer, and the shared
       worker routes it.
-- [ ] M3 acceptance: `kioku persona --scope …` prints the persona and `<workspace>/.kioku/persona/<scope>.md`
-      exists. Local CLI verification completed 2026-06-24 with
-      `kioku persona --scope rei:intention:intention_demo`, which currently prints `(no persona yet)`;
-      live generation remains blocked by the missing `ANTHROPIC_API_KEY` credential and the absence of
-      a generated L2 scene row.
+- [x] M3 live acceptance passed on 2026-11-21. The worker fired both L3 timers, and PostgreSQL
+      held one nonempty persona derived from one scene in each scope.
+      `kioku persona --scope …` printed each persona, and `cmp` verified that all four scene
+      and persona CLI outputs matched their workspace mirrors byte for byte.
 
 Milestone M4 — deterministic end-to-end test:
 
@@ -175,8 +175,8 @@ Milestone M4 — deterministic end-to-end test:
       `cabal build all` attempt raced the test build in `dist-newstyle` and failed with package
       database/dylib file contention; rerunning serially as `nix develop -c cabal build all` passed.
 
-(M0-M4 structural work is complete. Live L1/L2/L3 acceptance remains blocked by missing
-`ANTHROPIC_API_KEY` in this environment.)
+On 2026-11-21, `nix develop --no-write-lock-file -c cabal build all` passed and
+`cabal test kioku-core` passed all 277 tests in the same development shell.
 
 
 ## Surprises & Discoveries
@@ -318,20 +318,21 @@ and consolidation-as-events); they are restated here so this document is self-co
 
 ## Outcomes & Retrospective
 
-Summarize outcomes, gaps, and lessons learned at major milestones or at completion.
-Compare the result against the original purpose.
+Completed on 2026-11-21. The live CLI rehearsal used Kioku 0.14.0.0 at `545fa1c`, a disposable
+PostgreSQL cluster with all 65 migrations verified, and a private workspace. The synthetic sample
+used two turns about concise replies, recorded through the session library. An explicit
+`--ai-config` selected Baikai's `anthropic-messages-cli` batch transport with `claude-haiku-4-5`.
+The [host capability policy in ADR-12](../adr/host-owned-ai-execution.md) and the
+[current CLI configuration](../user/configuration.md) describe this setup.
 
-As of 2026-06-24, the structural EP-3 pyramid is implemented end to end: shikumi/baikai runtime
-wiring, L1 extraction/consolidation with merge events and audit rows, L1 timers, L2 scenes with
-filesystem mirror, L3 personas with filesystem mirror, and CLI commands for manual distill/scenes/
-persona. The deterministic M4 test now proves the no-network path: a replayed duplicate preference
-session produces one active atom, one merged loser stream event, a merge audit row, one scene row, and
-one persona row. Live CLI acceptance for M1/M2/M3 remains blocked until `ANTHROPIC_API_KEY` is set.
+The empty-scope sample extracted two atoms, stored one, and merged the other. The seeded sample
+also converged to one active memory. SQL verified `merge` audit rows and `MemoryMerged` events.
+The timer worker generated two scenes and two personas. Both CLI readers returned the corresponding
+Markdown, and all four mirrors matched their CLI output. The deterministic replay test still
+verifies the same write path without network access. The current build and all 277 core tests passed.
 
-On 2026-06-25, the local verification was rerun after the other child plans were closed:
-`nix develop -c cabal test kioku-core` passed all 8 tests and `nix develop -c cabal build all` passed
-when run serially. The live CLI acceptance remains unproven because this shell still does not have
-`ANTHROPIC_API_KEY`.
+[ADR-7](../adr/the-partition-reaches-the-filesystem-as-a-digest.md) records the per-space mirror
+layout used in the live run.
 
 
 ## Context and Orientation
@@ -1183,7 +1184,13 @@ All N tests passed
 
 ## Validation and Acceptance
 
-Acceptance is behavioral, demonstrated by the Step 1–4 transcripts and the M4 test.
+The 2026-11-21 results are in Outcomes & Retrospective. The Concrete Steps section describes the
+June implementation. To repeat the live check on the current CLI, run migrations with
+`kioku-migrate up` against a disposable database. Use the session library to write two
+near-duplicate turns in a fresh scope, and run
+`kioku distill session SESSION_ID --candidates scan --ai-config FILE`. From the scratch workspace,
+run `kioku worker --timers-once --ai-config FILE` until both the scene and persona timers have fired.
+Allow for the debounce interval after the scene is stored.
 
 The four observable facts, each tied to a specific input/output:
 
@@ -1196,9 +1203,11 @@ The four observable facts, each tied to a specific input/output:
    the scope shows **one** active "concise answers" atom, and the loser's kiroku stream carries a
    `MemoryMerged` event. This is the headline proof that consolidation works and is recorded as events.
 3. *A scene block is written.* `kioku scenes --scope …` prints a titled markdown scene summarizing the
-   scope's atoms, and `<workspace>/.kioku/scenes/<scope-slug>.md` holds the same body. This proves L2.
+   scope's atoms. The corresponding mirror under `<workspace>/.kioku/spaces/<space-dir>/scenes/`
+   holds the same Markdown.
 4. *A persona file is produced.* `kioku persona --scope …` prints the distilled persona and
-   `<workspace>/.kioku/persona/<scope-slug>.md` exists. This proves L3.
+   the corresponding mirror under `<workspace>/.kioku/spaces/<space-dir>/persona/` holds the same
+   Markdown.
 
 Tests (`cabal test kioku-core`):
 

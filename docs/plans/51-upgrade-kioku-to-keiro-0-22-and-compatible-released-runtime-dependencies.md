@@ -16,6 +16,11 @@ provenance:
       at: 2026-10-28T03:38:14Z
       mode: "implement"
       note: "Implement the released runtime cohort, migration compatibility, artifact qualification and operator rehearsal."
+    - model: "gpt-6.2-sol"
+      harness: "codex-cli"
+      at: 2026-11-22T00:54:40Z
+      mode: "update"
+      note: "Record the release and clarify the outstanding historical rehearsal prerequisite"
 ---
 
 # Upgrade Kioku to Keiro 0.22 and compatible released runtime dependencies
@@ -39,7 +44,9 @@ This document authorizes no implementation by its creation. Implementation produ
 - [x] M3 (2026-10-28 UTC): Clean candidate `a9ad985d752e60a3e883622b96f61a83ad1fe15d` passes all 498 tests, warnings-as-errors and a second build with no tracked generation changes; final archives build all seven exported components with matching compiler/flags and 227 runtime source identities. Native Darwin flake/format/convention checks pass. Artifacts/hashes and exact plan/freeze are retained in `.dev/keiro-0.22/qualified-a9ad985/` and recorded in `docs/architecture/keiro-0-22-upgrade-acceptance.md`.
 - [ ] M4: The user-authorized dev database has been archived, restored into four designated PostgreSQL 18.6 clones, and passes current-state/schema/ledger preservation, paired commands/CLI, rebuild and observed delivery. It already has 63 migrations and zero native events, so the pre-upgrade transition and original-history replay criteria still need a suitable source archive. Capture/source-role/identity evidence is retained under `.dev/keiro-0.22/dev-history-1/`; production installation qualification remains separate.
 
-Candidate implementation, M1–M3 qualification and reusable rehearsal tooling are complete. The clean-candidate gate passed against `a9ad985d752e60a3e883622b96f61a83ad1fe15d`. Full suites pass (125 API, 275 core, 64 CLI, 34 migration), archive-only consumer builds and 227-component runtime source parity passes. Synthetic twins prove migration/commands/CLI, two-stream full replay and two catalog rebuilds; a separate delivery fixture proves two effects across restart and a fired timer. Evidence is under `.dev/keiro-0.22/`; the report and operator runbook are checked in. The dev archive/provenance, PostgreSQL 18.6 and four scratch identities are now recorded, but that source is already-current and empty. M4 remains pending pre-upgrade native history and any separately applicable production inventory.
+Candidate implementation, M1–M3 qualification and reusable rehearsal tooling are complete. The clean-candidate gate passed against `a9ad985d752e60a3e883622b96f61a83ad1fe15d`. Full suites pass (125 API, 275 core, 64 CLI, 34 migration), archive-only consumer builds and 227-component runtime source parity passes. Synthetic twins prove migration, command and CLI parity, two-stream full replay, and two catalog rebuilds. A separate delivery fixture proves two effects across restart and a fired timer. Evidence is under `.dev/keiro-0.22/`, alongside the checked-in [acceptance report](../architecture/keiro-0-22-upgrade-acceptance.md) and [operator runbook](../user/upgrading-to-keiro-0-22.md).
+
+The Kioku `v0.12.0.0` release is recorded at `4d5ffe0`. The 2026-11-21 recheck found the synthetic fixture and the already-upgraded empty dev archive among the local rehearsal artifacts. M4 requires an authorized backup with the 62-entry pre-upgrade ledger and native Kioku event streams. Restore it into disposable clones, record that `kiroku/0016` is the only migration applied, and account for every original native stream in replay. Production installation qualification is an operator activity.
 
 
 ## Surprises & Discoveries
