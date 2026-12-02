@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.0.0 — 2026-12-02
+
+### Breaking Changes
+
+- Require mori://shinzui/baikai/packages/baikai 0.11.0.0 with its matching Claude, OpenAI, Effectful and Shikumi releases. Hosts that use Baikai directly must align their dependency bounds. See the [upgrade guide](blueprints/kioku-upgrade/migrations/0-14-0-0-to-0-15-0-0.md).
+
+### Changed
+
+- OpenAI Responses preserves original text and function-call items across tool turns. The Claude transport preserves signed thinking on Fable 5.2 continuations.
+- Document verified live L1–L3 distillation runs and the completed upgrade rehearsals.
+
 ## 0.14.0.0 — 2026-11-21
 
 ### Breaking Changes

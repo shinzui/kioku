@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.0.0 — 2026-12-02
+
+### Changed
+
+- Align the package and its test dependency at Kioku 0.15.0.0.
+
 ## 0.14.0.0 — 2026-11-21
 
 ### Changed

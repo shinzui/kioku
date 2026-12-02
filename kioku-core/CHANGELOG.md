@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.0.0 — 2026-12-02
+
+### Breaking Changes
+
+- Require mori://shinzui/baikai/packages/baikai 0.11.0.0, mori://shinzui/baikai/packages/baikai-claude 0.7.3.1, mori://shinzui/baikai/packages/baikai-openai 0.7.4.0 and mori://shinzui/baikai/packages/baikai-effectful 0.5.0.1. Hosts passing Baikai values to Core must build with the same cohort.
+
+### Changed
+
+- Require mori://shinzui/shikumi/packages/shikumi 0.5.1.1 and mori://shinzui/shikumi/packages/shikumi-trace 0.3.2.1 for Baikai 0.11 compatibility.
+
 ## 0.14.0.0 — 2026-11-21
 
 ### Breaking Changes

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.0.0 — 2026-12-02
+
+### Changed
+
+- Build the CLI against mori://shinzui/baikai/packages/baikai 0.11.0.0 and Kioku Core 0.15.0.0.
+
 ## 0.14.0.0 — 2026-11-21
 
 ### Changed

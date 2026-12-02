@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.0.0 — 2026-12-02
+
+### Changed
+
+- Build the migration executable against Kioku Core and Migrations 0.15.0.0.
+
 ## 0.14.0.0 — 2026-11-21
 
 ### Breaking Changes
