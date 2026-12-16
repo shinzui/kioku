@@ -1,5 +1,5 @@
 let UpstreamIssues =
-      https://raw.githubusercontent.com/shinzui/mori-schema/b85081a0e935a976202fd7a1227f8b93e2cbeb23/extensions/upstream-issues/package.dhall
+      https://raw.githubusercontent.com/shinzui/mori-schema/b8e715402b0f2174763590946d4573d32d292ca0/extensions/upstream-issues/package.dhall
         sha256:50f8b061a1bd999aac83e3f0ed69cd5a829d2bcf101f556a733f52ed9671e064
 
 in  UpstreamIssues.UpstreamIssuesCatalog::{
