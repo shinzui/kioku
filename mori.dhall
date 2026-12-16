@@ -16,6 +16,7 @@ let testDep =
 
 in  Schema.Project::{
     , project = Schema.ProjectIdentity::{
+      , stableId = Some "project_01ma05fxnberr826nyc1sqk12j"
       , name = "kioku"
       , namespace = "shinzui"
       , type = Schema.PackageType.Library
