@@ -419,6 +419,10 @@ EOF
 
 Report the GitHub release URL when done.
 
+### 9. Confirm the Mori release record
+
+The registered `release` automation (`automation/release.dhall`) runs `./scripts/record-release.sh v<version>` when it observes the pushed tag. That records `<version>` in Mori (`mori://shinzui/kioku`) with the tag's time, the `git-tag:v<version>` source, the commit and comparison link, and this version's root `CHANGELOG.md` section from the tagged commit as its notes. Check it with `mori registry release show shinzui/kioku <version>`. If it is missing, run `./scripts/record-release.sh v<version>` yourself. The release is already out at that point, and running the command again is safe. Mori keeps recorded notes permanently, so the changelog section must never contain a secret.
+
 ## Important
 
 - **Check step 0 first.** A staged-but-unpublished release commit means resume that version, not bump past it.
