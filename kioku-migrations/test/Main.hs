@@ -91,9 +91,10 @@ tests =
       testCase "the full migration chain applies to a fresh database" testFreshDatabase,
       testCase "0.10.0.0 upgrades with one recency index and unchanged rows" testRecencyUpgrade,
       testCase "the released previous cohort preserves data and checkpoints through the store and timer upgrades" testPreviousCohortUpgrade,
-      testCase "the 62-entry Keiro 0.21 cohort adds Kiroku 0016/0017 and Keiro 0033" testKeiro021Upgrade,
-      testCase "the 63-entry Keiro 0.22 cohort adds Kiroku 0017 and Keiro 0033" testKeiro022Upgrade,
-      testCase "the 64-entry Keiro 0.24 cohort preserves a pending timer through 0033" testKeiro024Upgrade,
+      testCase "the 62-entry Keiro 0.21 cohort adds Kiroku 0016/0017 and Keiro 0033-0037" testKeiro021Upgrade,
+      testCase "the 63-entry Keiro 0.22 cohort adds Kiroku 0017 and Keiro 0033-0037" testKeiro022Upgrade,
+      testCase "the 64-entry Keiro 0.24 cohort preserves a pending timer through 0033-0037" testKeiro024Upgrade,
+      testCase "the 65-entry Keiro 0.26 cohort preserves timers, outbox order and workflows through 0034-0037" testKeiro026Upgrade,
       testCase "a changed previous checksum refuses before migration writes" testKeiro021ChecksumRefusal,
       testGroup
         "migration-session isolation"
@@ -477,7 +478,7 @@ testPreviousCohortUpgrade = withBareDatabase $ \connStr -> do
   checkpointsBefore <- query connStr previousCheckpointSnapshot
   query connStr previousCohortIsLegacy >>= (@?= True)
   migrated <- runMigrationPlan defaultRunOptions settings current >>= either (assertFailure . show) pure
-  appliedNow migrated @?= [expectRight (migrationId "kiroku" n) | n <- ["0013", "0014", "0015", "0016", "0017"]] <> [timerTraceMigration]
+  appliedNow migrated @?= [expectRight (migrationId "kiroku" n) | n <- ["0013", "0014", "0015", "0016", "0017"]] <> keiroSince0033
   query connStr previousCohortSnapshot >>= (@?= before)
   query connStr previousCohortLedger >>= (@?= ledgerBefore)
   query connStr previousCheckpointSnapshot >>= (@?= checkpointsBefore)
@@ -485,12 +486,12 @@ testPreviousCohortUpgrade = withBareDatabase $ \connStr -> do
   verification <- verifyMigrationPlan defaultRunOptions settings current >>= either (assertFailure . show) pure
   let VerificationReport {issues, appliedMigrations, pendingMigrations, unknownMigrations} = verification
   issues @?= []
-  length appliedMigrations @?= 65
+  length appliedMigrations @?= 69
   pendingMigrations @?= []
   unknownMigrations @?= []
   repeated <- runMigrationPlan defaultRunOptions settings current >>= either (assertFailure . show) pure
   let MigrationReport {results} = repeated
-  length [() | MigrationResult {outcome = AlreadyApplied} <- toList results] @?= 65
+  length [() | MigrationResult {outcome = AlreadyApplied} <- toList results] @?= 69
   appliedNow repeated @?= []
   query connStr previousCohortSnapshot >>= (@?= before)
   query connStr previousCheckpointSnapshot >>= (@?= checkpointsBefore)
@@ -550,7 +551,7 @@ previousCohortLedger =
     SELECT jsonb_agg(to_jsonb(t) ORDER BY component, migration)::text
     FROM pgmigrate.migrations t
     WHERE NOT (component = 'kiroku' AND migration IN ('0013', '0014', '0015', '0016', '0017'))
-      AND NOT (component = 'keiro' AND migration = '0033')
+      AND NOT (component = 'keiro' AND migration >= '0033')
     """
     E.noParams
     (D.singleRow (D.column (D.nonNullable D.text)))
@@ -631,7 +632,7 @@ prepare021 connStr = do
 ledgerWithout0016And0017 :: Statement () Text
 ledgerWithout0016And0017 =
   preparable
-    "SELECT jsonb_agg(to_jsonb(t) ORDER BY component,migration)::text FROM pgmigrate.migrations t WHERE NOT (component='kiroku' AND migration IN ('0016','0017')) AND NOT (component='keiro' AND migration='0033')"
+    "SELECT jsonb_agg(to_jsonb(t) ORDER BY component,migration)::text FROM pgmigrate.migrations t WHERE NOT (component='kiroku' AND migration IN ('0016','0017')) AND NOT (component='keiro' AND migration >= '0033')"
     E.noParams
     (D.singleRow (D.column (D.nonNullable D.text)))
 
@@ -651,7 +652,7 @@ testKeiro021Upgrade = withBareDatabase $ \connStr -> do
   checkpoints <- query connStr previousCheckpointSnapshot
   current <- either (assertFailure . show) pure kiokuMigrationPlan
   migrated <- runMigrationPlan defaultRunOptions (Settings.connectionString connStr) current >>= either (assertFailure . show) pure
-  appliedNow migrated @?= [expectRight (migrationId "kiroku" n) | n <- ["0016", "0017"]] <> [timerTraceMigration]
+  appliedNow migrated @?= [expectRight (migrationId "kiroku" n) | n <- ["0016", "0017"]] <> keiroSince0033
   query connStr previousCohortSnapshot >>= (@?= rows)
   query connStr ledgerWithout0016And0017 >>= (@?= ledger)
   query connStr bindingsSnapshot >>= (@?= bindings)
@@ -659,14 +660,14 @@ testKeiro021Upgrade = withBareDatabase $ \connStr -> do
   verification <- verifyMigrationPlan defaultRunOptions (Settings.connectionString connStr) current >>= either (assertFailure . show) pure
   let VerificationReport {issues, appliedMigrations, pendingMigrations, unknownMigrations} = verification
   issues @?= []
-  length appliedMigrations @?= 65
+  length appliedMigrations @?= 69
   pendingMigrations @?= []
   unknownMigrations @?= []
   beforeRepeat <- query connStr fullLedgerSnapshot
   repeated <- runMigrationPlan defaultRunOptions (Settings.connectionString connStr) current >>= either (assertFailure . show) pure
   appliedNow repeated @?= []
   let MigrationReport {results} = repeated
-  length [() | MigrationResult {outcome = AlreadyApplied} <- toList results] @?= 65
+  length [() | MigrationResult {outcome = AlreadyApplied} <- toList results] @?= 69
   query connStr fullLedgerSnapshot >>= (@?= beforeRepeat)
   query connStr previousCohortSnapshot >>= (@?= rows)
   query connStr bindingsSnapshot >>= (@?= bindings)
@@ -703,9 +704,9 @@ testKeiro022Upgrade = withBareDatabase $ \connStr -> do
   before <- verifyMigrationPlan defaultRunOptions settings current >>= either (assertFailure . show) pure
   let VerificationReport {appliedMigrations = previousApplied, pendingMigrations = pending} = before
   length previousApplied @?= 63
-  pending @?= [expectRight (migrationId "kiroku" "0017"), timerTraceMigration]
+  pending @?= expectRight (migrationId "kiroku" "0017") : keiroSince0033
   migrated <- runMigrationPlan defaultRunOptions settings current >>= either (assertFailure . show) pure
-  appliedNow migrated @?= [expectRight (migrationId "kiroku" "0017"), timerTraceMigration]
+  appliedNow migrated @?= expectRight (migrationId "kiroku" "0017") : keiroSince0033
   query connStr previousCohortSnapshot >>= (@?= rows)
   query connStr ledgerWithout0017 >>= (@?= ledger)
   query connStr bindingsSnapshot >>= (@?= bindings)
@@ -715,14 +716,14 @@ testKeiro022Upgrade = withBareDatabase $ \connStr -> do
   verification <- verifyMigrationPlan defaultRunOptions settings current >>= either (assertFailure . show) pure
   let VerificationReport {issues, appliedMigrations, pendingMigrations, unknownMigrations} = verification
   issues @?= []
-  length appliedMigrations @?= 65
+  length appliedMigrations @?= 69
   pendingMigrations @?= []
   unknownMigrations @?= []
   after <- query connStr fullLedgerSnapshot
   repeated <- runMigrationPlan defaultRunOptions settings current >>= either (assertFailure . show) pure
   appliedNow repeated @?= []
   let MigrationReport {results} = repeated
-  length [() | MigrationResult {outcome = AlreadyApplied} <- toList results] @?= 65
+  length [() | MigrationResult {outcome = AlreadyApplied} <- toList results] @?= 69
   query connStr fullLedgerSnapshot >>= (@?= after)
   query connStr storeIdentitySnapshot >>= (@?= identity)
   query connStr previousCohortSnapshot >>= (@?= rows)
@@ -732,15 +733,95 @@ testKeiro022Upgrade = withBareDatabase $ \connStr -> do
 -- The lock from mori://shinzui/keiro/packages/keiro-migrations 0.24.0.0
 -- identifies the exact filenames, order and bytes shared by the older plans.
 previousKeiroComponent :: IO MigrationComponent
-previousKeiroComponent = do
-  frozen <- Text.IO.readFile "test/fixtures/keiro-0.24.0.0/SHA256SUMS" >>= either assertFailure pure . parseMigrationLock
-  let first :| rest = KeiroMigrations.embeddedMigrationEntries
-      entries = first :| take 31 rest
+previousKeiroComponent = releasedKeiroComponent []
+
+-- | The 0.24.0.0 payloads followed by the named later releases' frozen checksums.
+releasedKeiroComponent :: [(FilePath, Text)] -> IO MigrationComponent
+releasedKeiroComponent later = do
+  lock <- Text.IO.readFile "test/fixtures/keiro-0.24.0.0/SHA256SUMS" >>= either assertFailure pure . parseMigrationLock
+  let frozen = lock <> later
+      first :| rest = KeiroMigrations.embeddedMigrationEntries
+      entries = first :| take (length frozen - 1) rest
   [(name, checksumHex bytes) | (name, bytes) <- toList entries] @?= frozen
   either (assertFailure . show) pure (migrationComponentFromEmbeddedSql "keiro" (Set.singleton "kiroku") entries)
 
-timerTraceMigration :: MigrationId
-timerTraceMigration = expectRight (migrationId "keiro" "0033")
+-- | Everything Keiro added after 0.24.0.0: 0033 in 0.26, 0034-0035 in 0.28, 0036-0037 in 0.29.
+keiroSince0033 :: [MigrationId]
+keiroSince0033 = [expectRight (migrationId "keiro" n) | n <- ["0033", "0034", "0035", "0036", "0037"]]
+
+-- | The upgrade a Kioku 0.15 database takes. Kioku itself writes only timers, but hosts
+-- share these Keiro tables, and 0034-0036 rewrite populated outbox and workflow rows.
+testKeiro026Upgrade :: Assertion
+testKeiro026Upgrade = withBareDatabase $ \connStr -> do
+  let settings = Settings.connectionString connStr
+  kiroku <- either (assertFailure . show) pure KirokuMigrations.kirokuMigrations
+  keiro <- releasedKeiroComponent [("0033.sql", "3c309929582a4504559d85c774c7ca8aafeb75821afdaad7fcd2458b07a45dd6")]
+  kioku <- either (assertFailure . show) pure kiokuMigrations
+  old <- either (assertFailure . show) pure (migrationPlan (kiroku :| [keiro, kioku]))
+  installed <- runMigrationPlan defaultRunOptions settings old >>= either (assertFailure . show) pure
+  length (appliedNow installed) @?= 65
+  withConnection connStr $ \conn -> run conn (Session.script keiro026Seed)
+  before <- query connStr keiro026Snapshot
+  current <- either (assertFailure . show) pure kiokuMigrationPlan
+  migrated <- runMigrationPlan defaultRunOptions settings current >>= either (assertFailure . show) pure
+  appliedNow migrated @?= drop 1 keiroSince0033
+  query connStr legacyTimerPreserved >>= (@?= True)
+  query connStr keiro026Snapshot >>= (@?= before)
+  query connStr keiro029Backfill >>= (@?= True)
+  verification <- verifyMigrationPlan defaultRunOptions settings current >>= either (assertFailure . show) pure
+  let VerificationReport {issues, appliedMigrations, pendingMigrations, unknownMigrations} = verification
+  (issues, length appliedMigrations, pendingMigrations, unknownMigrations) @?= ([], 69, [], [])
+  ledger <- query connStr fullLedgerSnapshot
+  repeated <- runMigrationPlan defaultRunOptions settings current >>= either (assertFailure . show) pure
+  appliedNow repeated @?= []
+  query connStr fullLedgerSnapshot >>= (@?= ledger)
+
+-- | Two outbox rows whose insertion order disagrees with created_at, two ordinary
+-- workflows, and two workflow identities that spell one journal stream.
+keiro026Seed :: Text
+keiro026Seed =
+  """
+  INSERT INTO keiro.keiro_timers (timer_id,process_manager_name,correlation_id,fire_at,payload)
+  VALUES ('00000000-0000-0000-0000-000000000001','upgrade','legacy',now(),'{}');
+  INSERT INTO keiro.keiro_outbox
+    (outbox_id,message_id,source,destination,event_type,schema_version,content_type,payload_bytes,occurred_at,created_at)
+  VALUES
+    ('00000000-0000-0000-0000-000000000011','later','host','topic','E',1,'application/json','\\x7b7d','2026-01-02','2026-01-02'),
+    ('00000000-0000-0000-0000-000000000012','earlier','host','topic','E',1,'application/json','\\x7b7d','2026-01-01','2026-01-01');
+  INSERT INTO keiro.keiro_workflows (workflow_id,workflow_name,status)
+  VALUES ('one','ordinary','running'), ('two','ordinary','completed'),
+         ('x','order-fulfillment','running'), ('fulfillment-x','order','running');
+  """
+
+-- | What the upgrade must leave alone. The shared-stream pair is excluded: 0035 parks it.
+keiro026Snapshot :: Statement () Text
+keiro026Snapshot =
+  preparable
+    """
+    SELECT jsonb_build_object(
+      'timers', (SELECT jsonb_agg(to_jsonb(t) ORDER BY timer_id) FROM keiro.keiro_timers t),
+      'outbox', (SELECT jsonb_agg(to_jsonb(t) - 'enqueue_seq' ORDER BY outbox_id) FROM keiro.keiro_outbox t),
+      'workflows', (SELECT jsonb_agg(to_jsonb(t) - 'stream_share' - 'incarnation' - 'gc_started' - 'gc_owner' - 'awaiting_awakeable_id' ORDER BY workflow_id)
+        FROM keiro.keiro_workflows t WHERE workflow_name = 'ordinary')
+    )::text
+    """
+    E.noParams
+    (D.singleRow (D.column (D.nonNullable D.text)))
+
+keiro029Backfill :: Statement () Bool
+keiro029Backfill =
+  preparable
+    """
+    SELECT (SELECT array_agg(message_id ORDER BY enqueue_seq) = ARRAY['earlier','later'] FROM keiro.keiro_outbox)
+      AND (SELECT count(DISTINCT incarnation) = 4 AND bool_and(NOT gc_started AND awaiting_awakeable_id IS NULL)
+        FROM keiro.keiro_workflows)
+      AND (SELECT bool_and(stream_share = 0) FROM keiro.keiro_workflows WHERE workflow_name = 'ordinary')
+      AND (SELECT array_agg(stream_share ORDER BY stream_share) = ARRAY[1,2]::smallint[]
+        AND bool_and(status = 'suspended' AND last_error LIKE 'parked:%')
+        FROM keiro.keiro_workflows WHERE workflow_name <> 'ordinary')
+    """
+    E.noParams
+    (D.singleRow (D.column (D.nonNullable D.bool)))
 
 testKeiro024Upgrade :: Assertion
 testKeiro024Upgrade = withBareDatabase $ \connStr -> do
@@ -755,11 +836,11 @@ testKeiro024Upgrade = withBareDatabase $ \connStr -> do
     run conn (Session.script "INSERT INTO keiro.keiro_timers (timer_id,process_manager_name,correlation_id,fire_at,payload) VALUES ('00000000-0000-0000-0000-000000000001','upgrade','legacy',now(),'{}')")
   current <- either (assertFailure . show) pure kiokuMigrationPlan
   migrated <- runMigrationPlan defaultRunOptions settings current >>= either (assertFailure . show) pure
-  appliedNow migrated @?= [timerTraceMigration]
+  appliedNow migrated @?= keiroSince0033
   query connStr legacyTimerPreserved >>= (@?= True)
   verification <- verifyMigrationPlan defaultRunOptions settings current >>= either (assertFailure . show) pure
   let VerificationReport {issues, appliedMigrations, pendingMigrations, unknownMigrations} = verification
-  (issues, length appliedMigrations, pendingMigrations, unknownMigrations) @?= ([], 65, [], [])
+  (issues, length appliedMigrations, pendingMigrations, unknownMigrations) @?= ([], 69, [], [])
   repeated <- runMigrationPlan defaultRunOptions settings current >>= either (assertFailure . show) pure
   appliedNow repeated @?= []
 
@@ -773,7 +854,7 @@ legacyTimerPreserved =
 ledgerWithout0017 :: Statement () Text
 ledgerWithout0017 =
   preparable
-    "SELECT jsonb_agg(to_jsonb(t) ORDER BY component,migration)::text FROM pgmigrate.migrations t WHERE NOT (component='kiroku' AND migration='0017') AND NOT (component='keiro' AND migration='0033')"
+    "SELECT jsonb_agg(to_jsonb(t) ORDER BY component,migration)::text FROM pgmigrate.migrations t WHERE NOT (component='kiroku' AND migration='0017') AND NOT (component='keiro' AND migration >= '0033')"
     E.noParams
     (D.singleRow (D.column (D.nonNullable D.text)))
 
@@ -833,7 +914,7 @@ testFreshDatabase =
         runMigrationPlan defaultRunOptions (Settings.connectionString connStr) plan
           >>= either (assertFailure . show) pure
       let MigrationReport {results = repeatedResults} = repeated
-      length [() | MigrationResult {outcome = AlreadyApplied} <- toList repeatedResults] @?= 65
+      length [() | MigrationResult {outcome = AlreadyApplied} <- toList repeatedResults] @?= 69
       length [() | MigrationResult {outcome = AppliedNow} <- toList repeatedResults] @?= 0
       verification <-
         verifyMigrationPlan defaultRunOptions (Settings.connectionString connStr) plan
@@ -952,10 +1033,10 @@ testLedgerChecksumRebaseline =
     plan <- either (fail . show) pure kiokuMigrationPlan
     let settings = Settings.connectionString connStr
     initial <- runMigrationPlan defaultRunOptions settings plan >>= either (assertFailure . show) pure
-    length (appliedNow initial) @?= 65
+    length (appliedNow initial) @?= 69
 
     baselineLedger <- query connStr fullLedgerSnapshot
-    fst baselineLedger @?= 65
+    fst baselineLedger @?= 69
     baselineSchema <- query connStr cohortSchemaSnapshotStatement
     fixup <- Text.IO.readFile ledgerFixupPath
 
@@ -981,7 +1062,7 @@ testLedgerChecksumRebaseline =
 
     repeated <- runMigrationPlan defaultRunOptions settings plan >>= either (assertFailure . show) pure
     let MigrationReport {results = repeatedResults} = repeated
-    length [() | MigrationResult {outcome = AlreadyApplied} <- toList repeatedResults] @?= 65
+    length [() | MigrationResult {outcome = AlreadyApplied} <- toList repeatedResults] @?= 69
     length [() | MigrationResult {outcome = AppliedNow} <- toList repeatedResults] @?= 0
 
     withConnection connStr \conn -> run conn (Session.script fixup)
@@ -1452,7 +1533,7 @@ testKirokuOnlyAdoption =
     adoption <- runMigrationPlan defaultRunOptions settings full >>= either (assertFailure . show) pure
     let MigrationReport {results = adoptionResults} = adoption
     length [() | MigrationResult {outcome = AlreadyApplied} <- toList adoptionResults] @?= 17
-    length [() | MigrationResult {outcome = AppliedNow} <- toList adoptionResults] @?= 48
+    length [() | MigrationResult {outcome = AppliedNow} <- toList adoptionResults] @?= 52
 
     -- Verified and skipped, never re-executed: the stored rows keep their checksums and their
     -- original application timestamps.
@@ -1465,7 +1546,7 @@ testKirokuOnlyAdoption =
     verification <- verifyMigrationPlan defaultRunOptions settings full >>= either (assertFailure . show) pure
     let VerificationReport {issues = adoptionIssues, appliedMigrations, pendingMigrations, unknownMigrations} = verification
     adoptionIssues @?= []
-    length appliedMigrations @?= 65
+    length appliedMigrations @?= 69
     pendingMigrations @?= []
     unknownMigrations @?= []
 
@@ -1816,13 +1897,13 @@ testCoddCohortImport =
     verification <- verifyMigrationPlan defaultRunOptions settings plan >>= either (assertFailure . show) pure
     let VerificationReport {issues = verificationIssues, appliedMigrations, pendingMigrations, unknownMigrations} = verification
     verificationIssues @?= []
-    length appliedMigrations @?= 65
+    length appliedMigrations @?= 69
     pendingMigrations @?= []
     unknownMigrations @?= []
 
     repeated <- runMigrationPlan defaultRunOptions settings plan >>= either (assertFailure . show) pure
     let MigrationReport {results = repeatedResults} = repeated
-    length [() | MigrationResult {outcome = AlreadyApplied} <- toList repeatedResults] @?= 65
+    length [() | MigrationResult {outcome = AlreadyApplied} <- toList repeatedResults] @?= 69
     length [() | MigrationResult {outcome = AppliedNow} <- toList repeatedResults] @?= 0
 
 testSchemaConvergence :: Assertion
@@ -2012,6 +2093,10 @@ expectedForwardMigrationIds =
           migrationId "keiro" "0031",
           migrationId "keiro" "0032",
           migrationId "keiro" "0033",
+          migrationId "keiro" "0034",
+          migrationId "keiro" "0035",
+          migrationId "keiro" "0036",
+          migrationId "keiro" "0037",
           migrationId "kioku" "0011-kioku-memory-space-partition",
           migrationId "kioku" "0012-relocate-projections-to-kioku-schema",
           migrationId "kioku" "0013-partition-aware-fts-index",
@@ -2108,7 +2193,7 @@ testRecencyUpgrade = withBareDatabase $ \connStr -> do
   old <- either (assertFailure . show) pure (migrationPlan (kiroku :| [keiro, oldKioku]))
   current <- either (assertFailure . show) pure kiokuMigrationPlan
   initial <- runMigrationPlan defaultRunOptions settings old >>= either (assertFailure . show) pure
-  length (appliedNow initial) @?= 64
+  length (appliedNow initial) @?= 68
   withConnection connStr $ \conn ->
     run
       conn

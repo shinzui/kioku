@@ -386,7 +386,7 @@ derivedArtifactRows space marker =
 testReconcileKeepsBothSpaces :: Assertion
 testReconcileKeepsBothSpaces =
   withBothSpaces \(mine, theirs) -> do
-    outcomes <- reconcileReadModelRegistry
+    outcomes <- reconcileReadModelRegistry >>= either (liftIO . assertFailure . show) pure
     liftIO $
       assertEqual
         "a freshly migrated database has nothing to reconcile"

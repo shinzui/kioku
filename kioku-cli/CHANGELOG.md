@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Build the CLI and its workers against mori://shinzui/keiro/packages/keiro 0.29.0.0 and mori://shinzui/baikai/packages/baikai 0.12.0.0. Apply the 69-entry migration plan before starting workers.
+
 ## 0.15.0.0 — 2026-12-02
 
 ### Changed

@@ -45,7 +45,7 @@ import Text.Read qualified as Read
 -- identity this binary's read models declare.
 --
 -- The second half is what keeps a read-model version bump from taking production
--- down: keiro's @registerReadModel@ only ever inserts, so an existing registry row
+-- down: keiro's catalog registration never bumps an existing registry row, so it
 -- stays pinned at its old version and every query for that model fails closed with
 -- @ReadModelStaleSchema@. Reconciling here means the repair ships with the schema
 -- change instead of needing a hand-written registry migration per bump. Migration
@@ -197,7 +197,8 @@ reconcile connectionString =
       runAppIO env reconcileReadModelRegistry
     case result of
       Left err -> Exit.die ("read-model registry reconciliation failed: " <> show err)
-      Right outcomes -> for_ outcomes report
+      Right (Left err) -> Exit.die ("read-model registry reconciliation refused: " <> show err)
+      Right (Right outcomes) -> for_ outcomes report
 
 commandOutputFormat :: MigrationCommand -> OutputFormat
 commandOutputFormat command =

@@ -24,7 +24,7 @@ evidence:
     proves: "Reconciliation leaves both memory spaces readable, so repairing the registry does not disturb the partition."
   - kind: guide
     resource: docs/user/library-api.md
-    proves: "Why registerReadModel alone never repairs an existing row, and the exact call a host running a composed plan directly must make after pg-migrate succeeds."
+    proves: "Why catalog registration alone never repairs an existing row, and the exact call a host running a composed plan directly must make after pg-migrate succeeds."
 ---
 
 # Read-model registry reconciliation
@@ -35,7 +35,7 @@ disagrees with the code's declared identity, failing with `ReadModelStaleSchema`
 guard is deliberate: a binary on the wrong side of a projection change should fail closed
 rather than query relations that have moved.
 
-Nothing repairs those rows on its own. `registerReadModel` only ever *inserts*, so an
+Nothing repairs those rows on its own. Catalog registration refuses a row that disagrees, so an
 existing row stays pinned at its old version forever, and a Kioku upgrade that bumps a
 read model's version would take every query for that model down until somebody noticed.
 
@@ -57,11 +57,14 @@ import Kioku.ReadModel (reconcileReadModelRegistry)
 
 withNoopAppEnv (defaultConnectionSettings connStr) \env -> do
   result <- runAppIO env reconcileReadModelRegistry
-  either throwIO (const (pure ())) result
+  either throwIO (either (fail . show) (const (pure ()))) result
 ```
 
 ## Limits
 
+- It returns a typed `ReconcileError`, and writes nothing, when a repair would accept a
+  changed catalog fingerprint, remove a registration Kioku does not own, or touch a
+  group that is rebuilding.
 - Run it at **migration time, not application startup**: every host process would
   otherwise race to write the registry on boot.
 - It reconciles the registry, not the data. It is the second half of a schema upgrade,

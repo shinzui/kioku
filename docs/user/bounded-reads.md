@@ -83,7 +83,8 @@ The 0.10.0.0 composed plan had 61 entries: 15 Kiroku, 32 Keiro and 14 Kioku.
 The 0.11.0.0 plan had 62 entries: 15 Kiroku, 32 Keiro and 15 Kioku.
 The 0.12.0.0 plan had 63: 16 Kiroku, 32 Keiro and 15 Kioku.
 The 0.13.0.0 plan had 64: 17 Kiroku, 32 Keiro and 15 Kioku.
-The current 0.14.0.0 plan has 65: 17 Kiroku, 33 Keiro and 15 Kioku.
+The 0.14.0.0 and 0.15.0.0 plans had 65: 17 Kiroku, 33 Keiro and 15 Kioku.
+The current 0.16.0.0 plan has 69: 17 Kiroku, 37 Keiro and 15 Kioku.
 The 0.11 reader additions themselves require no upstream migration; the 0.12 dependency upgrade
 appends `kiroku/0016` without changing this catalog. The 0.13 upgrade adds
 `kiroku/0017` for store identity and the compaction ledger, also without catalog changes.

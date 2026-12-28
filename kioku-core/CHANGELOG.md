@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Breaking Changes
+
+- Require mori://shinzui/keiro/packages/keiro 0.29.0.0, mori://shinzui/keiki/packages/keiki 0.10.0.0, mori://shinzui/baikai/packages/baikai 0.12.0.0, mori://shinzui/baikai/packages/baikai-claude 0.8.0.0, mori://shinzui/baikai/packages/baikai-openai 0.8.0.0, mori://shinzui/baikai/packages/baikai-effectful 0.5.0.2, mori://shinzui/shikumi/packages/shikumi 0.6.0.0 and mori://shinzui/shikumi/packages/shikumi-trace 0.3.3.0. Hosts passing Keiro or Baikai values to Core must build with the same cohort.
+- `Kioku.ReadModel.reconcileReadModelRegistry` returns `Either ReconcileError [(ReadModelSchema, ReconcileOutcome)]`. Repairs go through Keiro's catalog lifecycle and keep a row's status. A changed catalog fingerprint, a registration Kioku does not own or a running rebuild is refused without writing.
+- Read-model rows still bound to a `$legacy-read-model:` group are refused at startup. Start Kioku 0.15 or run its `kioku-migrate up` once before upgrading an older database.
+
+### Changed
+
+- `temperature` no longer affects Claude models: Baikai drops sampling parameters that the current Anthropic API rejects.
+- Reconciliation also rebinds a current row that is still bound to a retired legacy group, when its catalog group is registered.
+
 ## 0.15.0.0 — 2026-12-02
 
 ### Breaking Changes

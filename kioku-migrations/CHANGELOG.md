@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Breaking Changes
+
+- Compose 69 migrations (17 Kiroku, 37 Keiro, 15 Kioku). On a complete 65-entry database, `keiro/0034` to `keiro/0037` lock and rewrite Keiro's outbox and workflow tables. Kioku's own SQL is unchanged.
+
+### Changed
+
+- Test the incremental upgrade from the 65-entry plan with timer, outbox and workflow rows.
+
 ## 0.15.0.0 — 2026-12-02
 
 ### Changed

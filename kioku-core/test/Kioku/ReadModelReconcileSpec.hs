@@ -2,8 +2,8 @@
 --
 -- Keiro refuses to serve a read model whose registry row disagrees with the code's
 -- declared version — a deliberate safety property. The hazard is that nothing used to
--- bring those rows back into agreement: 'Keiro.ReadModel.Schema.registerReadModel' only
--- inserts, so an additive migration that advances a model's version leaves every query
+-- bring those rows back into agreement: catalog registration
+-- never bumps a row, so an additive migration that advances a model's version leaves every query
 -- for it failing with 'ReadModelStaleSchema' until a human hand-writes a registry
 -- migration. That is not hypothetical; it is what happened when the session models went
 -- v1 -> v2 -> v3.
@@ -23,6 +23,9 @@ import Data.Text qualified as Text
 import Data.Text.Encoding (encodeUtf8)
 import Effectful (Eff, IOE, (:>))
 import Effectful.Error.Static (Error)
+import Hasql.Decoders qualified as D
+import Hasql.Encoders qualified as E
+import Hasql.Statement (preparable)
 import Hasql.Transaction qualified as Tx
 import Keiro.ReadModel
   ( QueryFreshness (Immediate),
@@ -40,6 +43,7 @@ import Kioku.Migrations.TestSupport (withKiokuMigratedDatabase)
 import Kioku.Prelude hiding (use)
 import Kioku.ReadModel
   ( ReadModelSchema (..),
+    ReconcileError (..),
     ReconcileOutcome (..),
     kiokuReadModelSchemas,
     reconcileReadModelRegistry,
@@ -62,8 +66,15 @@ tests =
     "ReadModel.Reconcile"
     [ testCase "the pre-relocation registry fails every query closed, then reconciles" testStaleThenReconcile,
       testCase "reconciliation is idempotent" testIdempotent,
-      testCase "a binary declaring a pre-relocation identity fails closed" testOldBinaryFailsClosed
+      testCase "a binary declaring a pre-relocation identity fails closed" testOldBinaryFailsClosed,
+      testCase "a row bound to a retired legacy group is rebound" testLegacyBindingRebound,
+      testCase "a changed catalog fingerprint is refused, not adopted" testDriftRefused,
+      testCase "a registration Kioku does not own is never removed" testForeignRegistrationKept
     ]
+
+-- | Reconcile and require success.
+reconciled :: (IOE :> es, Store :> es) => Eff es [(ReadModelSchema, ReconcileOutcome)]
+reconciled = reconcileReadModelRegistry >>= either (liftIO . assertFailure . show) pure
 
 -- | The whole arc. Each step is asserted, including the outage itself — without that
 -- assertion the test could pass against a build where the guard never fires at all.
@@ -110,7 +121,7 @@ testStaleThenReconcile =
         assertFailure
           ("expected the memory query to fail closed on the stale row, got " <> show (() <$ other))
 
-    outcomes <- reconcileReadModelRegistry
+    outcomes <- reconciled
     liftIO do
       assertEqual
         "every declared model was accounted for"
@@ -137,7 +148,7 @@ testStaleThenReconcile =
 testOldBinaryFailsClosed :: Assertion
 testOldBinaryFailsClosed =
   withApp \sid -> do
-    _ <- reconcileReadModelRegistry
+    _ <- reconciled
     result <-
       runQueryWithFreshness
         Nothing
@@ -171,13 +182,76 @@ testIdempotent :: Assertion
 testIdempotent =
   withApp \sid -> do
     void (Session.getById testSpace sid)
-    _ <- reconcileReadModelRegistry
-    second <- reconcileReadModelRegistry
+    _ <- reconciled
+    second <- reconciled
     liftIO $
       assertEqual
         "every model is already current on the second pass"
         []
         [schema.readModelName | (schema, outcome) <- second, outcome /= AlreadyCurrent]
+
+-- | Keiro 0.28 refuses rows that its retired @registerReadModel@ bound to a singleton
+-- group, even when their version and hash are current. Reconciliation must notice them.
+testLegacyBindingRebound :: Assertion
+testLegacyBindingRebound =
+  withApp \sid -> do
+    runTransaction . Tx.sql $
+      "INSERT INTO keiro.keiro_projection_rebuild_groups (group_id, slice_fingerprint, status)\
+      \ VALUES ('$legacy-read-model:kioku-session-by-id', '$legacy-unmanaged', 'live');\
+      \UPDATE keiro.keiro_read_models SET rebuild_group_id = '$legacy-read-model:kioku-session-by-id'\
+      \ WHERE name = 'kioku-session-by-id';"
+    refused <- Session.getById testSpace sid
+    liftIO case refused of
+      Left (ReadModelRetiredRegistration name) -> assertEqual "the retired model" "kioku-session-by-id" name
+      other -> assertFailure ("expected the retired registration to be refused, got " <> show (() <$ other))
+    outcomes <- reconciled
+    liftIO $
+      assertEqual
+        "only the retired registration changed"
+        [("kioku-session-by-id", Reconciled)]
+        [(schema.readModelName, outcome) | (schema, outcome) <- outcomes, outcome /= AlreadyCurrent]
+    repaired <- Session.getById testSpace sid
+    liftIO $ assertBool "the session query works again" (isRight repaired)
+
+testDriftRefused :: Assertion
+testDriftRefused =
+  withApp \_ -> do
+    downgradeToPreRelocationIdentities
+    runTransaction . Tx.sql $
+      "UPDATE keiro.keiro_projection_rebuild_groups SET slice_fingerprint = 'slice-v6:changed'"
+    before <- registryRows
+    result <- reconcileReadModelRegistry
+    liftIO case result of
+      Left (ReconcileCatalogDrift groups) -> assertEqual "both groups are named" 2 (length groups)
+      other -> assertFailure ("expected catalog drift to be refused, got " <> show other)
+    after <- registryRows
+    liftIO $ assertEqual "a refusal writes nothing" before after
+
+testForeignRegistrationKept :: Assertion
+testForeignRegistrationKept =
+  withApp \_ -> do
+    downgradeToPreRelocationIdentities
+    runTransaction . Tx.sql $
+      "INSERT INTO keiro.keiro_read_models (name, version, shape_hash, rebuild_group_id, status)\
+      \ SELECT 'host-owned-model', 1, 'host-v1', rebuild_group_id, 'live'\
+      \ FROM keiro.keiro_read_models WHERE name = 'kioku-session-by-id'"
+    before <- registryRows
+    result <- reconcileReadModelRegistry
+    liftIO $
+      assertEqual
+        "the host's registration is named"
+        (Left (ReconcileWouldRemoveRegistrations ["host-owned-model"]))
+        result
+    after <- registryRows
+    liftIO $ assertEqual "a refusal writes nothing" before after
+
+registryRows :: (Store :> es) => Eff es Text
+registryRows =
+  runTransaction . Tx.statement () $
+    preparable
+      "SELECT jsonb_build_array((SELECT jsonb_agg(to_jsonb(m) ORDER BY name) FROM keiro.keiro_read_models m), (SELECT jsonb_agg(to_jsonb(g) ORDER BY group_id) FROM keiro.keiro_projection_rebuild_groups g))::text"
+      E.noParams
+      (D.singleRow (D.column (D.nonNullable D.text)))
 
 -- | Pin every registry row back to the identity it carried before the projections moved into
 -- the @kioku@ schema. Written as three targeted updates keyed on the /current/ shape hash, so a

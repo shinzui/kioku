@@ -56,7 +56,7 @@ import Keiro.Projection.Catalog
     replayAdapterFromCodec,
     validateProjectionCatalog,
   )
-import Keiro.ReadModel (ReadModel (..))
+import Keiro.ReadModel (ReadModel, readModelName)
 import Kioku.Database.Schema (kiokuSchema, memoriesRelation, sessionsRelation, turnsRelation)
 import Kioku.Memory.Domain (MemoryEvent)
 import Kioku.Memory.EventStream (memoryCodec)
@@ -218,11 +218,11 @@ bindingMany :: ReadModel q r -> RebuildGroupId -> [TargetId] -> SomeQueryModelBi
 bindingMany readModel rebuildGroup observedTargets =
   SomeQueryModelBinding
     QueryModelBinding
-      { queryModelId = must (mkQueryModelId readModel.name),
+      { queryModelId = must (mkQueryModelId (readModelName readModel)),
         readModel,
         rebuildGroup,
         observedTargets,
-        claimSite = site ("query model " <> readModel.name)
+        claimSite = site ("query model " <> readModelName readModel)
       }
 
 validateKiokuProjectionCatalog :: Validation (NonEmpty CatalogDiagnostic) ValidatedProjectionCatalog

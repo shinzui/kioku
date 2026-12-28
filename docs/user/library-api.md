@@ -1,7 +1,7 @@
 # Library API
 
-For Kioku 0.14.0.0 and its 65-entry migration cohort, follow the
-[Keiro 0.26 upgrade runbook](upgrading-to-keiro-0-26.md).
+For Kioku 0.16.0.0 and its 69-entry migration cohort, follow the
+[Keiro 0.29 upgrade runbook](upgrading-to-keiro-0-29.md).
 
 This page is for **host developers** embedding kioku in a Haskell application. It covers the
 write API (`Kioku.Memory`, `Kioku.Session`), the read/recall API (`Kioku.Recall`), the shared
@@ -809,7 +809,7 @@ operator or host input; **`parseIdLenient`** exists for legacy streams only and 
 
 ## Migrations (`kioku-migrations`)
 
-The Kioku 0.14 baseline is Keiki 0.9, Keiro 0.26, Kiroku Store 0.13.0.2,
+The Kioku 0.16 baseline is Keiki 0.10, Keiro 0.29, Kiroku Store 0.13.0.2,
 Store migrations 0.7.3, Shibuya Core 0.13.0.1 / Kiroku adapter 0.8.0.0, and pg-migrate 1.2.
 These are ordinary Hackage dependencies; downstream projects do not need Git
 `source-repository-package` stanzas for the framework or migration packages.
@@ -821,9 +821,9 @@ host composes `kiokuMigrations` with its own components; this repo's `kioku-migr
 standard `plan`, `list`, `check`, `status`, `verify`, `up`, `repair`, and `new` commands, plus the
 kioku-specific deprecated Codd history `import` command.
 
-The plan contains 65 entries (17 Kiroku, 33 Keiro, 15 Kioku). A complete Kioku 0.13 database
-applies only `keiro/0033`, with no Kioku catalog adoption or ledger fixup. Rebuild embedded hosts
-and workers against the same dependency cohort; see the [0.14 runbook](upgrading-to-keiro-0-26.md).
+The plan contains 69 entries (17 Kiroku, 37 Keiro, 15 Kioku). A complete Kioku 0.15 database
+applies only `keiro/0034` to `keiro/0037`, with no Kioku catalog adoption or ledger fixup. Rebuild embedded hosts
+and workers against the same dependency cohort; see the [0.16 runbook](upgrading-to-keiro-0-29.md).
 Hosts crossing 0.10 or 0.11 must also adopt the added query registrations using the
 [bounded-read recipe](bounded-reads.md#fixed-memory-metadata-01100).
 
@@ -849,8 +849,8 @@ Applying the migrations is only half the job. keiro records each read model's sc
 identity — its version and shape hash — in a `keiro_read_models` registry row, and refuses
 to serve any query whose registry row disagrees with the code's declared identity, failing
 with `ReadModelStaleSchema`. That guard is deliberate, but nothing repairs the rows on its
-own: `registerReadModel` only ever *inserts*, so an existing row stays pinned at its old
-version forever. A kioku upgrade that bumps a read model's version therefore takes every
+own: catalog registration refuses a row that disagrees and never bumps it, so an existing row
+stays pinned at its old version forever. A kioku upgrade that bumps a read model's version therefore takes every
 query for that model down until the registry catches up.
 
 `kioku-migrate up` does this for you after pg-migrate succeeds; read-only commands never write the
@@ -874,13 +874,15 @@ let env = AppEnv
       , tracer
       , metrics = Nothing
       }
-result <- runAppIO env reconcileReadModelRegistry
-either throwIO (const (pure ())) result
+result <- runAppIO env reconcileReadModelRegistry >>= either throwIO pure
+_ <- either (fail . show) pure result
 -- If query registrations changed, preview and adopt the reviewed catalog groups
 -- using the bounded-read recipe before calling withNoopAppEnv for normal startup.
 ```
 
-It is idempotent — a second run writes nothing — and it derives every name, version, and
+A `Left` means nothing was written. Reconciliation refuses to accept a changed catalog
+fingerprint, to remove a registration Kioku does not own, or to touch a group that is
+rebuilding. It is idempotent — a second run writes nothing — and it derives every name, version, and
 shape hash from the same validated `ProjectionCatalog` that registration and queries use, so it
 cannot drift into a second inventory. Run it at migration time, not at app startup: every host
 process would otherwise race to write the registry on boot.

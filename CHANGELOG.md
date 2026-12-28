@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Breaking Changes
+
+- Upgrade to mori://shinzui/keiro/packages/keiro 0.29.0.0, mori://shinzui/keiki/packages/keiki 0.10.0.0, mori://shinzui/baikai/packages/baikai 0.12.0.0 and mori://shinzui/shikumi/packages/shikumi 0.6.0.0, with their matching companions. Rebuild hosts, CLI and workers together.
+- Apply `keiro/0034` to `keiro/0037` before restarting upgraded workers. They take exclusive locks on Keiro's outbox and workflow tables and bring the composed plan from 65 to 69 entries. See the [upgrade runbook](docs/user/upgrading-to-keiro-0-29.md).
+- `Kioku.ReadModel.reconcileReadModelRegistry` returns `Either ReconcileError [(ReadModelSchema, ReconcileOutcome)]`. Repairs go through Keiro's catalog lifecycle and keep a row's status. A changed catalog fingerprint, a registration Kioku does not own or a running rebuild is refused without writing.
+- Read-model rows still bound to a `$legacy-read-model:` group are refused at startup. Start Kioku 0.15 or run its `kioku-migrate up` once before upgrading an older database.
+
+### Changed
+
+- `temperature` no longer affects Claude models: Baikai drops sampling parameters that the current Anthropic API rejects.
+- Add a Kioku 0.15-to-0.16 upgrade edge that runs the required Keiro and Baikai steps. Test the incremental migration from a complete 65-entry database with timer, outbox and workflow rows.
+
 ## 0.15.0.0 — 2026-12-02
 
 ### Breaking Changes

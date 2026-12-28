@@ -1,3 +1,5 @@
+{-# LANGUAGE MultiWayIf #-}
+
 -- | The schema identities of every Kioku read model registered in the
 -- @keiro_read_models@ registry.
 --
@@ -7,8 +9,8 @@
 -- migration ships, the code-declared 'Keiro.ReadModel.version' /
 -- 'Keiro.ReadModel.shapeHash' advance, but any pre-existing
 -- @keiro_read_models@ row stays pinned at the old identity —
--- 'Keiro.ReadModel.registerReadModel' only inserts, it never bumps an existing
--- row. Every subsequent query then fails closed with
+-- catalog registration refuses a row that disagrees, it never bumps one. Every
+-- subsequent query then fails closed with
 -- 'Keiro.ReadModel.ReadModelStaleSchema'.
 --
 -- 'reconcileReadModelRegistry' repairs those rows to the identity the compiled
@@ -29,13 +31,26 @@ module Kioku.ReadModel
     kiokuReadModelSchemas,
     registerKiokuReadModels,
     ReconcileOutcome (..),
+    ReconcileError (..),
     reconcileReadModelRegistry,
   )
 where
 
+import Data.List.NonEmpty qualified as NonEmpty
+import Data.Set qualified as Set
 import Effectful (Eff, (:>))
-import Keiro.Projection.Catalog (CatalogRegistration (..), catalogRegistrations)
-import Keiro.ReadModel.Rebuild (CatalogRegistrationError, GroupRebuildMetadata, registerProjectionCatalog)
+import Keiro.Projection.Catalog (CatalogRegistration (..), RebuildGroupId, catalogRegistrations, rebuildGroupIdText)
+import Keiro.ReadModel.Rebuild
+  ( CatalogAdoptionError,
+    CatalogAdoptionPlan (..),
+    CatalogRegistrationError,
+    GroupAdoptionClass (..),
+    GroupRebuildMetadata,
+    OrphanedRegistration (..),
+    adoptCatalogGroups,
+    previewCatalogAdoption,
+    registerProjectionCatalog,
+  )
 import Keiro.ReadModel.Schema qualified as Schema
 import Kioku.Prelude
 import Kioku.ProjectionCatalog (kiokuProjectionCatalog)
@@ -77,34 +92,76 @@ data ReconcileOutcome
     AlreadyCurrent
   deriving stock (Eq, Show)
 
+-- | Why reconciliation left the registry untouched.
+data ReconcileError
+  = -- | A rebuild group had never been registered, and registering the catalog
+    -- was refused. Rows still bound to a retired @$legacy-read-model:@ group
+    -- land here; start or migrate the database once with Kioku 0.15 first.
+    ReconcileRegistrationFailed !CatalogRegistrationError
+  | -- | These groups carry a different projection-catalog fingerprint.
+    -- Accepting one is a reviewed operator decision: use
+    -- 'previewCatalogAdoption' and 'adoptCatalogGroups' with the complete
+    -- catalog of the host.
+    ReconcileCatalogDrift ![RebuildGroupId]
+  | -- | These registry rows belong to an affected group but to no Kioku read
+    -- model. Repairing the group would delete them.
+    ReconcileWouldRemoveRegistrations ![Text]
+  | -- | Keiro refused the repair, for example because a rebuild is running.
+    ReconcileAdoptionFailed !CatalogAdoptionError
+  deriving stock (Eq, Show)
+
 -- | Bring every row of keiro's @keiro_read_models@ registry up to the schema
 -- identity the compiled code expects, and report what changed.
 --
 -- Idempotent: a second run reports 'AlreadyCurrent' for every model and writes
--- nothing. It is built on keiro's own registry statements, which are compiled
--- into whichever keiro version Kioku links against — so it finds the registry
--- table wherever that version puts it, and survives keiro's schema relocation
--- without change.
+-- nothing. Repairs go through keiro's catalog lifecycle, limited to the rebuild
+-- groups that hold a missing or disagreeing row. A repair keeps the row's
+-- lifecycle status, and never accepts a changed catalog fingerprint or removes
+-- another registration: those cases return a 'ReconcileError'.
 reconcileReadModelRegistry ::
-  (Store :> es) => Eff es [(ReadModelSchema, ReconcileOutcome)]
-reconcileReadModelRegistry =
-  forM kiokuReadModelSchemas \schema -> do
-    existing <- Schema.lookupReadModel schema.readModelName
-    outcome <- case existing of
-      Nothing ->
-        Registered
-          <$ Schema.registerReadModel
-            schema.readModelName
-            schema.readModelVersion
-            schema.readModelShapeHash
+  (Store :> es) => Eff es (Either ReconcileError [(ReadModelSchema, ReconcileOutcome)])
+reconcileReadModelRegistry = do
+  inspected <- forM (catalogRegistrations kiokuProjectionCatalog) \registration -> do
+    existing <- Schema.lookupReadModel registration.registryName
+    pure (registration, outcomeFor registration existing)
+  let affected =
+        Set.fromList
+          [registration.rebuildGroupId | (registration, outcome) <- inspected, outcome /= AlreadyCurrent]
+      outcomes = [(schemaOf registration, outcome) | (registration, outcome) <- inspected]
+  fmap (const outcomes) <$> maybe (pure (Right ())) (repairGroups affected) (NonEmpty.nonEmpty (Set.toList affected))
+  where
+    outcomeFor :: CatalogRegistration -> Maybe Schema.ReadModelMetadata -> ReconcileOutcome
+    outcomeFor registration = \case
+      Nothing -> Registered
       Just metadata
-        | metadata.version == schema.readModelVersion
-            && metadata.shapeHash == schema.readModelShapeHash ->
-            pure AlreadyCurrent
-        | otherwise ->
-            Reconciled
-              <$ Schema.markLive
-                schema.readModelName
-                schema.readModelVersion
-                schema.readModelShapeHash
-    pure (schema, outcome)
+        | metadata.version == registration.version
+            && metadata.shapeHash == registration.shapeHash
+            && metadata.rebuildGroupId == rebuildGroupIdText registration.rebuildGroupId ->
+            AlreadyCurrent
+        | otherwise -> Reconciled
+
+repairGroups ::
+  (Store :> es) => Set.Set RebuildGroupId -> NonEmpty.NonEmpty RebuildGroupId -> Eff es (Either ReconcileError ())
+repairGroups affected groups = do
+  plan <- previewCatalogAdoption kiokuProjectionCatalog
+  let states = [state | state@(groupId, _) <- plan.groupStates, groupId `Set.member` affected]
+      unregistered = [groupId | (groupId, AdoptionNew) <- states]
+      drifted = [groupId | (groupId, state) <- states, isDrift state]
+      orphaned =
+        [ orphan.registryName
+        | orphan <- plan.orphanedRegistrations,
+          orphan.boundGroupId `Set.member` affected
+        ]
+  if
+    | not (null unregistered) ->
+        bimap ReconcileRegistrationFailed (const ()) <$> registerProjectionCatalog kiokuProjectionCatalog
+    | not (null drifted) -> pure (Left (ReconcileCatalogDrift drifted))
+    | not (null orphaned) -> pure (Left (ReconcileWouldRemoveRegistrations orphaned))
+    | otherwise ->
+        bimap ReconcileAdoptionFailed (const ()) <$> adoptCatalogGroups kiokuProjectionCatalog groups
+  where
+    isDrift = \case
+      AdoptionSliceChanged _ _ -> True
+      AdoptionStaleFormat _ -> True
+      AdoptionNew -> False
+      AdoptionUnchanged -> False

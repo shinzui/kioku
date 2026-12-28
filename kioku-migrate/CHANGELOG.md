@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Breaking Changes
+
+- Apply and verify the 69-entry plan before restarting upgraded workers.
+
+### Changed
+
+- Exit with an error when read-model registry reconciliation is refused.
+
 ## 0.15.0.0 — 2026-12-02
 
 ### Changed

@@ -43,9 +43,9 @@ import Keiro.Projection.Catalog
 import Keiro.ReadModel
   ( HeadScope (EntireVisibleLog),
     QueryFreshness (WaitForHead),
-    ReadModel (..),
     ReadModelDefinitionError (ReadModelDefinitionMissingCursor),
     headWaitingReadModel,
+    readModelName,
   )
 import Keiro.ReadModel.Rebuild (CatalogAdoptionPlan (..), GroupAdoptionClass (..), adoptCatalogGroups, previewCatalogAdoption, registerProjectionCatalog)
 import Keiro.Stream qualified as Stream
@@ -365,7 +365,7 @@ testCompatibleAdoption :: Assertion
 testCompatibleAdoption = withKiokuMigratedDatabase \conn ->
   withNoopAppEnv (defaultConnectionSettings conn) \env -> do
     let added = metadataQueries <> ["kioku-memories-page", "kioku-memories-count", "kioku-sessions-page", "kioku-sessions-count", "kioku-turns-page", "kioku-session-relations-count"]
-        historical definition = definition {queryModels = filter (\(SomeQueryModelBinding binding) -> binding.readModel.name `notElem` added) definition.queryModels}
+        historical definition = definition {queryModels = filter (\(SomeQueryModelBinding binding) -> readModelName binding.readModel `notElem` added) definition.queryModels}
     prior <- case validateKiokuProjectionCatalogWith historical of
       Failure errors -> assertFailure (show errors)
       Success catalog -> pure catalog
@@ -395,7 +395,7 @@ testMetadataAdoption = withKiokuMigratedDatabase \conn -> do
   tracer <- noopTracer
   let settings = defaultConnectionSettings conn
       env = AppEnv {connectionSettings = settings, tracer, metrics = Nothing}
-      historical definition = definition {queryModels = filter (\(SomeQueryModelBinding binding) -> binding.readModel.name `notElem` metadataQueries) definition.queryModels}
+      historical definition = definition {queryModels = filter (\(SomeQueryModelBinding binding) -> readModelName binding.readModel `notElem` metadataQueries) definition.queryModels}
       run :: Eff AppEffects a -> IO a
       run action = runAppIO env action >>= either (assertFailure . show) pure
       checked :: (Show e) => Eff AppEffects (Either e a) -> IO a

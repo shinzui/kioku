@@ -588,14 +588,14 @@ memoryFailures = do
   runTransaction (Tx.sql "UPDATE keiro.keiro_read_models SET version=0 WHERE name LIKE 'kioku-memory-%' OR name='kioku-memories-count'")
   stale <- memoryProbes testContext missing
   check "all new models and kind counts fail stale" True (all (\case Left (BoundedReadFailed (ReadModelStaleSchema {})) -> True; _ -> False) stale)
-  _ <- reconcileReadModelRegistry
+  _ <- reconcileReadModelRegistry >>= either (liftIO . assertFailure . show) pure
   runTransaction (Tx.sql "UPDATE keiro.keiro_read_models SET status='rebuilding' WHERE name LIKE 'kioku-memory-%' OR name='kioku-memories-count'")
   unavailable <- memoryProbes testContext missing
   check "rebuilding is unavailable" True (all (\case Left (BoundedReadFailed (ReadModelNotLive {})) -> True; _ -> False) unavailable)
   runTransaction (Tx.sql "DELETE FROM keiro.keiro_read_models WHERE name LIKE 'kioku-memory-%' OR name='kioku-memories-count'")
   absent <- memoryProbes testContext missing
   check "unregistered is distinct from absent Memory" True (all (\case Left (BoundedReadFailed (ReadModelUnregistered _)) -> True; _ -> False) absent)
-  _ <- reconcileReadModelRegistry
+  _ <- reconcileReadModelRegistry >>= either (liftIO . assertFailure . show) pure
   repaired <- memoryProbes testContext missing
   check "reconciled extended inventory serves reads" (replicate 5 (Right ())) repaired
 

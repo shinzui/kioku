@@ -5,7 +5,7 @@
 > edge is **entailed**, so a project that depends only on Kioku — and has never
 > named Keiro — still crosses Keiro's edge, exactly once, in the right order.
 
-**Version:** `0.8.0`
+**Version:** `0.10.0`
 
 **Kind:** Blueprint migration (run with `seihou agent migrate`, not
 `seihou agent run` — this blueprint declares no baseline and applies no modules)
@@ -79,6 +79,17 @@ from a complete 0.12 database. Its plan has 64 entries (17 Kiroku, 32 Keiro,
 The 0.14 edge adds `keiro/0033` to that plan. Apply it before restarting
 timer workers as described in the [0.14 runbook](../../docs/user/upgrading-to-keiro-0-26.md).
 
+For the 0.15-to-0.16 upgrade, also install the blueprints its edge entails:
+
+```sh
+seihou install https://github.com/shinzui/keiki.git  --module keiki-upgrade
+seihou install https://github.com/shinzui/baikai.git --module baikai-upgrade
+seihou agent --debug migrate kioku-upgrade --from 0.15.0.0 --to 0.16.0.0
+```
+
+The 0.16 edge adds `keiro/0034` to `keiro/0037`, for 69 entries (17 Kiroku, 37 Keiro,
+15 Kioku). Follow the [0.16 runbook](../../docs/user/upgrading-to-keiro-0-29.md).
+
 ## Declared edges
 
 | From | To | Entails |
@@ -96,6 +107,8 @@ timer workers as described in the [0.14 runbook](../../docs/user/upgrading-to-ke
 | `0.12.0.0` | `0.12.0.1` | —; Baikai/Shikumi bounds and consumer project exceptions |
 | `0.12.0.2` | `0.13.0.0` | `keiro-upgrade` `0.22.0.0 -> 0.23.0.0`, then `0.23.0.0 -> 0.24.0.0` |
 | `0.13.0.0` | `0.14.0.0` | `keiro-upgrade` `0.24.0.0 -> 0.25.0.0`, then `0.25.1.0 -> 0.26.0.0` |
+| `0.14.0.0` | `0.15.0.0` | —; Baikai 0.11 bounds |
+| `0.15.0.0` | `0.16.0.0` | `keiro-upgrade` `0.26.0.0 -> 0.27.0.0`, `0.27.0.0 -> 0.28.0.0`, `0.28.0.0 -> 0.29.0.0`, then `baikai-upgrade` `0.11.0.0 -> 0.12.0.0` |
 
 Kioku 0.9.1.0 was tagged but never uploaded to Hackage. Consumers moving from the published
 0.9.0.2 release to 0.10.0.0 or later cross both reader edges. The 0.9.0.1 and 0.9.0.2 patches

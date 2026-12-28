@@ -449,8 +449,8 @@ KIOKU_MEMORY_SPACE=space_prod kioku migrate-artifacts --workspace /srv/agent --a
 ## `kioku-migrate`
 
 The migration executable manages one dependency-ordered plan: Kiroku, then Keiro, then Kioku.
-Kioku 0.14.0.0 embeds **65 migrations (17 Kiroku, 33 Keiro, 15 Kioku)**. Follow the
-[current upgrade runbook](upgrading-to-keiro-0-26.md) before applying it to persistent data.
+Kioku 0.16.0.0 embeds **69 migrations (17 Kiroku, 37 Keiro, 15 Kioku)**. Follow the
+[current upgrade runbook](upgrading-to-keiro-0-29.md) before applying it to persistent data.
 
 ```text
 kioku-migrate COMMAND
