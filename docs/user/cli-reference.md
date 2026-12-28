@@ -474,7 +474,8 @@ pass `--database-url URL` to select a target explicitly.
 with the schemas compiled into this executable.
 That reconciliation does not adopt a changed projection-catalog fingerprint. Upgrades crossing
 the 0.10 or 0.11 reader additions need the [administrative catalog adoption](bounded-reads.md)
-before normal startup; `up` enters normal registration after applying SQL and will refuse drift.
+before normal startup. After repairing the registry, `up` runs normal registration and fails if the
+fingerprint has changed; its SQL migrations stay applied.
 
 Use `kioku-migrate <command> --help` for command-specific filters and output options. All commands
 support text output and `--json`. The usual operational sequence is:

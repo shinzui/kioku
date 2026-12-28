@@ -54,7 +54,8 @@ binary, so every query against it **fails closed** rather than returning rows bu
 shape.
 
 Run `just migrate`. The migration binary reconciles the read-model registry against what the code
-declares, so the repair ships with the schema change. Do not hand-edit the registry.
+declares. If the upgrade also changed the projection catalog, it stops with `ReconcileCatalogDrift`
+and needs [catalog adoption](bounded-reads.md) first. Do not hand-edit the registry.
 
 Two variants of this are worth telling apart, because only one of them is fixed by migrating:
 
@@ -82,7 +83,7 @@ rows: the persisted fingerprint is what prevents a target or owner from disappea
 The bounded readers added in 0.10 and 0.11 change query registrations without reshaping existing
 projection rows. They need [catalog preview/adoption](bounded-reads.md#fixed-memory-metadata-01100)
 before ordinary `withNoopAppEnv` startup. Reconciliation alone cannot adopt the fingerprint, and
-`kioku-migrate up` enters registration after SQL, so it can apply migrations and then refuse the
+`kioku-migrate up` checks the catalog after SQL, so it can apply migrations and then refuse the
 catalog. Use an administrative `AppEnv` as shown in that recipe. A complete 0.11-to-0.12 upgrade
 does not change Kioku's catalog; use the [0.12 runbook](upgrading-to-keiro-0-22.md).
 

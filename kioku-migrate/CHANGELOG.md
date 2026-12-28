@@ -10,6 +10,10 @@
 
 - Exit with an error when read-model registry reconciliation is refused.
 
+### Fixed
+
+- `up` repairs a stale read-model registry row. It used to run startup registration first, which refused the row before the repair.
+
 ## 0.15.0.0 — 2026-12-02
 
 ### Changed

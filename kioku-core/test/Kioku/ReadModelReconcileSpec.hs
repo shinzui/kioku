@@ -19,6 +19,7 @@
 -- let the check refuse the disagreement in both directions.
 module Kioku.ReadModelReconcileSpec (tests) where
 
+import Control.Exception (IOException, try)
 import Data.Text qualified as Text
 import Data.Text.Encoding (encodeUtf8)
 import Effectful (Eff, IOE, (:>))
@@ -36,7 +37,7 @@ import Keiro.ReadModel
     runQueryWithFreshness,
   )
 import Kioku.Api.Scope (MemoryScope (..), Namespace (..))
-import Kioku.App (AppEffects, runAppIO, withNoopAppEnv)
+import Kioku.App (AppEffects, AppEnv (..), noopTracer, runAppIO, withNoopAppEnv)
 import Kioku.Id (SessionId, genMemoryId, genSessionId, idText)
 import Kioku.Memory qualified as Memory
 import Kioku.Migrations.TestSupport (withKiokuMigratedDatabase)
@@ -65,6 +66,7 @@ tests =
   testGroup
     "ReadModel.Reconcile"
     [ testCase "the pre-relocation registry fails every query closed, then reconciles" testStaleThenReconcile,
+      testCase "a stale row blocks startup until an administrative reconcile" testReconcileBeforeStartup,
       testCase "reconciliation is idempotent" testIdempotent,
       testCase "a binary declaring a pre-relocation identity fails closed" testOldBinaryFailsClosed,
       testCase "a row bound to a retired legacy group is rebound" testLegacyBindingRebound,
@@ -252,6 +254,26 @@ registryRows =
       "SELECT jsonb_build_array((SELECT jsonb_agg(to_jsonb(m) ORDER BY name) FROM keiro.keiro_read_models m), (SELECT jsonb_agg(to_jsonb(g) ORDER BY group_id) FROM keiro.keiro_projection_rebuild_groups g))::text"
       E.noParams
       (D.singleRow (D.column (D.nonNullable D.text)))
+
+-- | The order @kioku-migrate up@ relies on: startup registration refuses a stale row, so the
+-- repair must run without it and startup must succeed afterwards.
+testReconcileBeforeStartup :: Assertion
+testReconcileBeforeStartup =
+  withKiokuMigratedDatabase \connStr -> do
+    tracer <- noopTracer
+    let connectionSettings = defaultConnectionSettings connStr
+        administrative :: Eff AppEffects a -> IO a
+        administrative action =
+          runAppIO AppEnv {connectionSettings, tracer, metrics = Nothing} action
+            >>= either (assertFailure . show) pure
+        startup = withNoopAppEnv connectionSettings (const (pure ()))
+    startup
+    administrative downgradeToPreRelocationIdentities
+    refused <- try @IOException startup
+    assertBool "startup refuses the stale registry" (not (isRight refused))
+    outcomes <- administrative reconciled
+    assertBool "the stale rows were repaired" (Reconciled `elem` map snd outcomes)
+    startup
 
 -- | Pin every registry row back to the identity it carried before the projections moved into
 -- the @kioku@ schema. Written as three targeted updates keyed on the /current/ shape hash, so a

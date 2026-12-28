@@ -14,6 +14,10 @@
 - `temperature` no longer affects Claude models: Baikai drops sampling parameters that the current Anthropic API rejects.
 - Add a Kioku 0.15-to-0.16 upgrade edge that runs the required Keiro and Baikai steps. Test the incremental migration from a complete 65-entry database with timer, outbox and workflow rows.
 
+### Fixed
+
+- `kioku-migrate up` repairs a stale read-model registry row instead of failing on it. A changed projection catalog still needs explicit adoption.
+
 ## 0.15.0.0 — 2026-12-02
 
 ### Breaking Changes

@@ -26,7 +26,7 @@ import Database.PostgreSQL.Migrate.History.Codd
     withCoddLockKey,
   )
 import Hasql.Connection.Settings qualified as Settings
-import Kioku.App (runAppIO, withNoopAppEnv)
+import Kioku.App (AppEnv (..), noopTracer, runAppIO, withNoopAppEnv)
 import Kioku.Migrations (kiokuMigrationPlan)
 import Kioku.Migrations.History.Codd
   ( cohortCoddHistoryMappings,
@@ -190,15 +190,21 @@ settingsConnectionString settings =
     Just connectionString -> Text.pack connectionString
     Nothing -> error "Hasql rendered an unreadable connection string"
 
+-- | Repair the registry, then run the ordinary startup checks against the result.
+--
+-- The order matters. 'withNoopAppEnv' registers the catalog before its callback and
+-- refuses a stale row, so reconciling inside it could never repair one. Running it
+-- afterwards still reports a changed catalog fingerprint, which needs explicit adoption.
 reconcile :: Text.Text -> IO ()
-reconcile connectionString =
-  withNoopAppEnv (defaultConnectionSettings connectionString) \env -> do
-    result <-
-      runAppIO env reconcileReadModelRegistry
-    case result of
-      Left err -> Exit.die ("read-model registry reconciliation failed: " <> show err)
-      Right (Left err) -> Exit.die ("read-model registry reconciliation refused: " <> show err)
-      Right (Right outcomes) -> for_ outcomes report
+reconcile connectionString = do
+  tracer <- noopTracer
+  let connectionSettings = defaultConnectionSettings connectionString
+  result <- runAppIO AppEnv {connectionSettings, tracer, metrics = Nothing} reconcileReadModelRegistry
+  case result of
+    Left err -> Exit.die ("read-model registry reconciliation failed: " <> show err)
+    Right (Left err) -> Exit.die ("read-model registry reconciliation refused: " <> show err)
+    Right (Right outcomes) -> for_ outcomes report
+  withNoopAppEnv connectionSettings (const (pure ()))
 
 commandOutputFormat :: MigrationCommand -> OutputFormat
 commandOutputFormat command =
