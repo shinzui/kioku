@@ -3,11 +3,11 @@
     "baikai-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1791864513,
-        "narHash": "sha256-TLzr9fYziChReGioG/qNHQk0fo150HhUI6Rkc2tuX8Q=",
+        "lastModified": 1794616224,
+        "narHash": "sha256-zVbvCGBWV3aCJlupC1g/esjPLd/pEEkqiLK3Gp38MuM=",
         "owner": "shinzui",
         "repo": "baikai",
-        "rev": "9e7e5a8d7bbe851f4978c9f8f2e91b2d067c353b",
+        "rev": "7a1d45ee7437e5f572cec741bcf68e464a3e43c2",
         "type": "github"
       },
       "original": {
@@ -126,17 +126,17 @@
         "typesafe-hs-src": "typesafe-hs-src"
       },
       "locked": {
-        "lastModified": 1793129411,
-        "narHash": "sha256-JNffLhgDb+5NtzkcNoPwrCqHN8xN+XsjtAAqlVTFKt8=",
+        "lastModified": 1796470215,
+        "narHash": "sha256-de3tS2wzRs+IOC0HZ5DieWxJ9/z11jwW6xp+q7AjAPk=",
         "owner": "shinzui",
         "repo": "haskell-nix",
-        "rev": "dedd4d81589e99d97137eb36f88423c70c7d69f5",
+        "rev": "61204acee837ca1237aef048367e12feb53c4009",
         "type": "github"
       },
       "original": {
         "owner": "shinzui",
         "repo": "haskell-nix",
-        "rev": "dedd4d81589e99d97137eb36f88423c70c7d69f5",
+        "rev": "61204acee837ca1237aef048367e12feb53c4009",
         "type": "github"
       }
     },
@@ -340,11 +340,11 @@
     "keiro-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1793124937,
-        "narHash": "sha256-BIYoEQPsq2sSlYJuY4WLe5LS81y9scYx3pPL0nvo+aM=",
+        "lastModified": 1795057810,
+        "narHash": "sha256-ZqtLb/WyOWt9wCDmXNIapG3GVihzC9x1jA/+ULkSw4k=",
         "owner": "shinzui",
         "repo": "keiro",
-        "rev": "b28201f2063fa4f6dcb724cbf474959107e36b74",
+        "rev": "b08c775fdf882ef07d9c100ea3a934847ca43565",
         "type": "github"
       },
       "original": {
@@ -372,11 +372,11 @@
     "kioku-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1792456524,
-        "narHash": "sha256-SfNh4bVDqAJWwaUFHDFDGQeWHbI7ZkfYoxf/xeMyUt8=",
+        "lastModified": 1795292461,
+        "narHash": "sha256-fvEBI5C3qqZcGKhncmJ/nOL6quk/tS9OrWmKqpbw8xg=",
         "owner": "shinzui",
         "repo": "kioku",
-        "rev": "b0c1ae11daded6a1ac7d7f7dd20b495e5a5a3ca4",
+        "rev": "545fa1c8964676e53dcd426005bf917ed7811082",
         "type": "github"
       },
       "original": {
@@ -404,11 +404,11 @@
     "kiroku-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1793118232,
-        "narHash": "sha256-lwyKZ0xyoOxku1YfDaurFLZsTRgh7/QViR635yDtKKI=",
+        "lastModified": 1794673845,
+        "narHash": "sha256-gl1aHMZ+2kENFxzuzj+9btKvzh20FjusD7Maqly40ew=",
         "owner": "shinzui",
         "repo": "kiroku",
-        "rev": "53c43e9fbc282886841e044630bd3fb99da4f85c",
+        "rev": "a1f9423b925190058e71a1a66f2b19a1eb8113f9",
         "type": "github"
       },
       "original": {
@@ -537,11 +537,11 @@
     "okf-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1791321656,
-        "narHash": "sha256-Uw+i0t4noXYLYwJcweBF/cIiRGvghm2frhj008QLw0c=",
+        "lastModified": 1793190172,
+        "narHash": "sha256-XNXstA1Fc/cru8mqW/E4GPi9O1OLStzxy+qhapxA384=",
         "owner": "shinzui",
         "repo": "okf",
-        "rev": "2f18238864f7c528a5d4c574248792ef96468c13",
+        "rev": "296b6180f296e566e2b6f5e2bd95fb00a2d830bd",
         "type": "github"
       },
       "original": {
@@ -830,11 +830,11 @@
     "shibuya-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1793059720,
-        "narHash": "sha256-OBRi1EE8q8U6mxxz6CYKaoyer7hV8oBh0s2NNF0WU5Q=",
+        "lastModified": 1794691647,
+        "narHash": "sha256-sspHdOj1mLsslIrsKejv7DNGFp10TwEtLWl0CegY6GM=",
         "owner": "shinzui",
         "repo": "shibuya",
-        "rev": "19b9ad54d15a2e942b181c8490b9f517ebf12888",
+        "rev": "85156aa84d19cdd187c6079cdf3f5a722adbb07c",
         "type": "github"
       },
       "original": {
@@ -862,11 +862,11 @@
     "shikumi-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1792148923,
-        "narHash": "sha256-FFDS2EoxWwYiwBLMvhtQPhw3BEafTi1BJwCCgMQy8W8=",
+        "lastModified": 1793879575,
+        "narHash": "sha256-rhlCn1oC/IgiMzJmvrI+18ajmJ00fXGUTZYv9gaORvk=",
         "owner": "shinzui",
         "repo": "shikumi",
-        "rev": "db4eb373803552762edc9e86a231dfb529f8105b",
+        "rev": "3a12aa87c38904fa44ae7d5ab83fa16dc3c98937",
         "type": "github"
       },
       "original": {

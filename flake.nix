@@ -35,7 +35,7 @@
     # unused inputs are locked but never built. Both follows keep the graph to one
     # haskell-nix-dev and nixpkgs.
     haskell-nix = {
-      url = "github:shinzui/haskell-nix/dedd4d81589e99d97137eb36f88423c70c7d69f5";
+      url = "github:shinzui/haskell-nix/61204acee837ca1237aef048367e12feb53c4009";
       inputs.haskell-nix-dev.follows = "haskell-nix-dev";
       inputs.nixpkgs.follows = "nixpkgs";
     };
